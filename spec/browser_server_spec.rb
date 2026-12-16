@@ -19,7 +19,10 @@ RSpec.describe Prova::BrowserServer do
   it "shares a live endpoint across invocations and stops it without signalling a PID" do
     endpoint = server.start
     expect(endpoint).to match(%r{\Aws://127\.0\.0\.1:\d+/})
-    expect(described_class.new(config).start).to eq(endpoint)
+    expect(server.started_endpoint).to eq(endpoint)
+    second = described_class.new(config)
+    expect(second.start).to eq(endpoint)
+    expect(second.started_endpoint).to be_nil
     expect(server.endpoint).to eq(endpoint)
 
     config.headless = !config.headless

@@ -28,7 +28,7 @@ module Prova
     def start
       FileUtils.mkdir_p(@config.artifacts_dir)
       synchronize do
-        File.open(@path, File::RDWR | File::CREAT, 0o600) do |file|
+        File.open(@path, File::RDWR | File::CREAT | File::NOFOLLOW, 0o600) do |file|
           unless file.flock(File::LOCK_EX | File::LOCK_NB)
             return endpoint || raise(Error, "Run prova browser stop before changing browser options")
           end
@@ -56,7 +56,7 @@ module Prova
     def fingerprint = Digest::SHA256.hexdigest(JSON.generate(@config.launch_options))
 
     def synchronize
-      File.open("#{@path}.lock", "w", 0o600) do |lock|
+      File.open("#{@path}.lock", File::RDWR | File::CREAT | File::NOFOLLOW, 0o600) do |lock|
         lock.flock(File::LOCK_EX)
         yield
       end
