@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 module Prova
+  autoload :ViewComponentRenderer, "prova/view_component_renderer"
+
   module DSL
     def page = Prova.session.page
 
@@ -15,8 +17,22 @@ module Prova
       ElementExpectation.new(target, timeout || Prova.config.expect_timeout, self)
     end
 
+    def mount_preview(name, from:, params: {})
+      prova_renderer.render_preview(name, from: from, params: params)
+      Prova.session.mount(prova_renderer.rendered_content)
+    end
+
+    def with_controller_class(...) = prova_renderer.with_controller_class(...)
+    def with_request_url(...) = prova_renderer.with_request_url(...)
+    def with_variant(...) = prova_renderer.with_variant(...)
+
+    private
+
     def prova_renderer
-      @prova_renderer ||= Renderer.new(Prova.config.render_controller.constantize)
+      @prova_renderer ||= begin
+        renderer = defined?(ViewComponent::Base) ? ViewComponentRenderer : Renderer
+        renderer.new(Prova.config.render_controller.constantize)
+      end
     end
   end
 

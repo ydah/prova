@@ -1,0 +1,16 @@
+# frozen_string_literal: true
+
+require "view_component/test_helpers"
+
+module Prova
+  # Keep ViewComponent's Capybara page off the test instance.
+  class ViewComponentRenderer < Renderer
+    include ViewComponent::TestHelpers
+
+    def vc_test_controller_class = @controller_class
+
+    private
+
+    def view_context = vc_test_controller.view_context
+  end
+end

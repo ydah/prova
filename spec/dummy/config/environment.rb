@@ -11,6 +11,7 @@ require "importmap-rails"
 require "turbo-rails"
 require "stimulus-rails"
 require "view_component"
+require "phlex-rails"
 require "prova"
 
 class DummyApplication < Rails::Application
