@@ -192,7 +192,11 @@ module Prova
     end
 
     def warn_unsettled(reason)
-      warn "[prova] settle を #{config.settle_timeout}ms で打ち切りました（待っていた対象: #{reason}）" if reason
+      if reason == "window.Stimulus"
+        warn "[prova] Cannot check controller connections without window.Stimulus"
+      elsif reason
+        warn "[prova] Timed out after #{config.settle_timeout}ms waiting for #{reason}"
+      end
     end
 
     def measure(key)
