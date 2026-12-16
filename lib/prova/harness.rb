@@ -1,0 +1,57 @@
+# frozen_string_literal: true
+
+module Prova
+  module MountRegistry
+    @entries = {}
+    @mutex = Mutex.new
+
+    class << self
+      def register(html, layout:)
+        token = SecureRandom.hex(8)
+        @mutex.synchronize { @entries[token] = { html: html, layout: layout } }
+        token
+      end
+
+      def fetch(token) = @mutex.synchronize { @entries[token] }
+      def clear = @mutex.synchronize { @entries.clear }
+    end
+  end
+
+  class Middleware
+    PREFIX = "/__prova__"
+
+    def initialize(app)
+      @app = app
+    end
+
+    def call(env)
+      path = env["PATH_INFO"].to_s
+      return @app.call(env) unless path.start_with?("#{PREFIX}/")
+
+      case path.delete_prefix(PREFIX)
+      when "/harness" then Prova.harness_controller.action(:show).call(env)
+      when %r{\A/mounts/(\h+)\z}
+        env["prova.token"] = Regexp.last_match(1)
+        Prova.harness_controller.action(:mounted).call(env)
+      else [404, { "content-type" => "text/plain" }, ["prova: not found"]]
+      end
+    end
+  end
+
+  def self.harness_controller
+    @harness_controller ||= Class.new(config.parent_controller.constantize) do
+      def self.name = "Prova::HarnessController"
+
+      def show
+        render html: helpers.tag.div(id: "prova-root"), layout: Prova.config.layout
+      end
+
+      def mounted
+        entry = Prova::MountRegistry.fetch(request.env["prova.token"])
+        return head :not_found unless entry
+
+        render html: helpers.tag.div(entry[:html].html_safe, id: "prova-root"), layout: entry[:layout]
+      end
+    end
+  end
+end

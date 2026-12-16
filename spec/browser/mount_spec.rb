@@ -1,0 +1,49 @@
+require "rails_helper"
+
+RSpec.describe "mount に渡せるもの" do
+  it "HTML の文字列を渡して、Stimulus コントローラーだけを試す" do
+    root = mount <<~HTML
+      <div data-controller="counter" data-counter-count-value="5">
+        <output data-counter-target="output"></output>
+        <button type="button" data-action="counter#increment">add</button>
+      </div>
+    HTML
+
+    root.get_by_role("button", name: "add").click
+
+    expect(root.locator("output")).to have_text("6")
+  end
+
+  it "インラインの ERB を渡す" do
+    root = mount(inline: "<%= render CounterComponent.new(start: 3, label: label) %>", locals: { label: "在庫" })
+
+    expect(root.get_by_role("status", name: "在庫")).to have_text("3")
+  end
+
+  it "パーシャルを渡す" do
+    todo = Todo.create!(title: "パーシャルの行")
+
+    root = mount(partial: "todos/todo", locals: { todo: todo })
+
+    expect(root.get_by_role("listitem")).to have_text("パーシャルの行")
+    expect(root.get_by_role("listitem")).to have_id("todo_#{todo.id}")
+  end
+
+  it "navigate: true では、ページを読み込み直して表示する" do
+    root = mount CounterComponent.new(start: 7), navigate: true
+
+    root.get_by_role("button", name: "+1").click
+
+    expect(root.get_by_role("status")).to have_text("8")
+    expect(page.url).to include("/__prova__/mounts/")
+  end
+
+  it "ページを移動したあとのテストでも、ハーネスページに戻って動く" do
+    page.goto("/up")
+
+    root = mount CounterComponent.new(start: 1)
+
+    expect(root.get_by_role("status")).to have_text("1")
+    expect(page.url).to end_with("/__prova__/harness")
+  end
+end

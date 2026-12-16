@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+require "action_controller"
+require "action_controller/test_case"
+
+module Prova
+  class Renderer
+    def initialize(controller_class)
+      @controller_class = controller_class
+    end
+
+    def render(renderable = nil, **options, &block)
+      case renderable
+      when String then renderable
+      when nil then view_context.render(**options, &block)
+      else view_context.render(renderable, &block)
+      end.to_s
+    end
+
+    def request
+      @request ||= ActionDispatch::TestRequest.create.tap do |req|
+        req.session = ActionController::TestSession.new
+      end
+    end
+
+    def controller
+      @controller ||= @controller_class.new.tap do |c|
+        c.request = request
+        c.response = ActionDispatch::Response.new
+      end
+    end
+
+    private
+
+    def view_context = controller.view_context
+  end
+end

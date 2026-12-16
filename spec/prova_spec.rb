@@ -1,11 +1,17 @@
 # frozen_string_literal: true
 
 RSpec.describe Prova do
-  it "has a version number" do
-    expect(Prova::VERSION).not_to be nil
+  it "isolates browser tests by file by default" do
+    original = ENV.delete("PROVA_ISOLATION")
+    expect(Prova::Configuration.new.isolation).to eq(:file)
+  ensure
+    ENV["PROVA_ISOLATION"] = original
   end
 
-  it "does something useful" do
-    expect(false).to eq(true)
+  it "rejects invalid browser, isolation and trace settings" do
+    config = Prova::Configuration.new
+    expect { config.browser = :unknown }.to raise_error(ArgumentError, /browser/)
+    expect { config.isolation = :unknown }.to raise_error(ArgumentError, /isolation/)
+    expect { config.trace = :unknown }.to raise_error(ArgumentError, /trace/)
   end
 end

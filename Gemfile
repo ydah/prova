@@ -2,10 +2,15 @@
 
 source "https://rubygems.org"
 
-# Specify your gem's dependencies in prova.gemspec
 gemspec
 
-gem "irb"
-gem "rake", ">= 13.0"
-
-gem "rspec"
+gem "importmap-rails"
+gem "minitest", "~> 6.0"
+gem "propshaft"
+gem "rails", "~> 8.1.0"
+gem "rake"
+gem "rspec-rails", "~> 8.0"
+gem "sqlite3", ">= 2.1"
+gem "stimulus-rails"
+gem "turbo-rails"
+gem "view_component", "~> 4.0"

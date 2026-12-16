@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+module Prova
+  module Matchers
+    class Matcher
+      attr_reader :failure_message
+      alias failure_message_when_negated failure_message
+
+      def initialize(method_name, args, kwargs)
+        @method_name = method_name
+        @args = args
+        @kwargs = kwargs
+        if method_name == "to_have_attribute" && args.length == 2 && !kwargs.key?(:value)
+          @args = [args.first]
+          @kwargs = kwargs.merge(value: args.last)
+        end
+      end
+
+      def matches?(actual) = run(actual, false)
+      def does_not_match?(actual) = run(actual, true)
+
+      def description
+        [@method_name.delete_prefix("to_").tr("_", " "), *@args.map(&:inspect)].join(" ")
+      end
+
+      private
+
+      def run(actual, negated)
+        actual._assertions(Prova.config.expect_timeout, negated, nil).public_send(@method_name, *@args, **@kwargs)
+        true
+      rescue Playwright::AssertionError => e
+        @failure_message = e.message
+        false
+      end
+    end
+
+    names = Playwright::LocatorAssertions.instance_methods(false) + Playwright::PageAssertions.instance_methods(false)
+    names.map(&:to_s).grep(/\Ato_/).uniq.each do |name|
+      define_method(name.delete_prefix("to_")) { |*args, **kwargs| Matcher.new(name, args, kwargs) }
+    end
+  end
+end

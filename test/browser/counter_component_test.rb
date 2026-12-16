@@ -1,0 +1,26 @@
+require "test_helper"
+require "prova/minitest"
+
+class CounterComponentBrowserTest < Prova::TestCase
+  test "ボタンを押すと数が増える" do
+    counter = mount CounterComponent.new(start: 1)
+
+    counter.get_by_role("button", name: "+1").click
+
+    expect_element(counter.get_by_role("status")).to_have_text("2")
+  end
+
+  test "Turbo Frame が未コミットのレコードを読み込む" do
+    Todo.create!(title: "牛乳を買う")
+
+    frame = mount TodoFrameComponent.new
+
+    expect_element(frame.get_by_role("listitem")).to_have_text("牛乳を買う")
+  end
+
+  test "CSS で隠れている本文は見えない" do
+    disclosure = mount(DisclosureComponent.new(summary: "詳細")) { "本文です" }
+
+    expect_element(disclosure.get_by_text("本文です")).not_to_be_visible
+  end
+end

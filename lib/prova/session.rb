@@ -1,0 +1,206 @@
+# frozen_string_literal: true
+
+module Prova
+  class Session
+    HARNESS_PATH = "/__prova__/harness"
+    ROOT = "#prova-root"
+    RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
+
+    Result = Struct.new(:js_errors, :server_errors, :artifacts, keyword_init: true)
+
+    attr_reader :config, :server, :timings, :counts, :last_html
+
+    def initialize(config)
+      @config = config
+      @timings = Hash.new(0.0)
+      @counts = Hash.new(0)
+      @page_errors = []
+      @lock = Mutex.new
+    end
+
+    def start
+      return self if @started
+
+      measure(:server_start) { @server = Server.new(Rails.application).start }
+      measure(:browser_launch) { launch_browser }
+      measure(:context_open) { open_context }
+      @started = true
+      self
+    rescue StandardError
+      stop
+      raise
+    end
+
+    def page
+      start
+      @page ||= measure(:harness_load) { open_page }
+    end
+
+    def mount(html, navigate: false, layout: nil)
+      @last_html = html
+      if navigate
+        token = MountRegistry.register(html, layout: layout.nil? ? config.layout : layout)
+        measure(:navigate) do
+          page.goto("/__prova__/mounts/#{token}")
+          settle
+        end
+      else
+        measure(:mount) do
+          ensure_on_harness
+          warn_unsettled page.evaluate(
+            "([html, timeout]) => window.__prova__.mount(html, { timeout })",
+            arg: [html, config.settle_timeout]
+          )
+        end
+      end
+      page.locator(ROOT)
+    end
+
+    def settle
+      warn_unsettled page.evaluate("(timeout) => window.__prova__.settle(timeout)", arg: config.settle_timeout)
+    end
+
+    def render_stream(html)
+      warn_unsettled page.evaluate(
+        "([html, timeout]) => window.__prova__.renderStream(html, timeout)",
+        arg: [html, config.settle_timeout]
+      )
+    end
+
+    def begin_test(name, unit: nil)
+      @test_name = name
+      start
+      isolate(unit)
+      @context.tracing.start_chunk(title: name) if tracing?
+    end
+
+    def finish_test(failed:)
+      return Result.new(js_errors: [], server_errors: [], artifacts: []) unless @started
+
+      server_errors = @server.take_errors
+      @page = nil if @page&.closed?
+      failed ||= server_errors.any? || (config.fail_on_js_errors && @lock.synchronize { @page_errors.any? })
+      artifacts = @page && failed ? capture_failure(@test_name) : []
+
+      measure(:reset) do
+        @page&.evaluate("() => window.__prova__?.reset()")
+        @context.clear_cookies
+      end
+      # Disconnect callbacks can issue requests before the test transaction rolls back.
+      unless @server.wait_for_pending_requests
+        server_errors << ServerError.new("Timed out waiting for pending requests")
+      end
+      server_errors.concat(@server.take_errors)
+      js_errors = @lock.synchronize { @page_errors.slice!(0..) }
+      failed ||= server_errors.any? || (config.fail_on_js_errors && js_errors.any?)
+      artifacts << stop_trace(failed) if tracing?
+      Result.new(js_errors: js_errors, server_errors: server_errors, artifacts: artifacts.compact)
+    ensure
+      MountRegistry.clear
+    end
+
+    def stop
+      steps = [-> { @context&.close }, -> { @browser&.close }]
+      steps << -> { @execution&.stop } unless config.ws_endpoint
+      steps << -> { @server&.stop }
+      steps.each do |step|
+        step.call
+      rescue StandardError => e
+        warn "[prova] #{e.message}"
+      end
+      @server = @execution = @browser = @context = @page = nil
+      @started = false
+    end
+
+    private
+
+    def launch_browser
+      if config.ws_endpoint
+        @execution = Playwright.connect_to_browser_server(config.ws_endpoint, browser_type: config.browser.to_s)
+        @browser = @execution.browser
+      else
+        @execution = Playwright.create(playwright_cli_executable_path: config.playwright_cli)
+        @browser = @execution.playwright.public_send(config.browser).launch(**config.launch_options)
+      end
+    end
+
+    def open_context
+      @context = @browser.new_context(baseURL: @server.base_url, viewport: config.viewport)
+      @context.add_init_script(script: RUNTIME_JS)
+      @context.set_default_timeout(config.action_timeout)
+      @context.tracing.start(screenshots: true, snapshots: true) if tracing?
+      @page = nil
+    end
+
+    def open_page
+      page = @context.new_page
+      page.on("pageerror", ->(error) { @lock.synchronize { @page_errors << error.message.to_s } })
+      page.goto(HARNESS_PATH)
+      page
+    end
+
+    def isolate(unit)
+      changed = unit != @unit
+      @unit = unit
+      return unless @page
+
+      case config.isolation
+      when :context
+        measure(:isolate) do
+          @context.close
+          open_context
+        end
+      when :test, :file
+        measure(:isolate) { @page.goto(HARNESS_PATH) } if changed || config.isolation == :test
+      end
+    end
+
+    def ensure_on_harness
+      return if page.url == "#{server.base_url}#{HARNESS_PATH}"
+
+      page.goto(HARNESS_PATH)
+    end
+
+    def tracing? = config.trace != :off
+
+    def stop_trace(keep)
+      path = File.join(artifact_dir(@test_name), "trace.zip") if keep || config.trace == :on
+      FileUtils.mkdir_p(File.dirname(path)) if path
+      path ? @context.tracing.stop_chunk(path: path) : @context.tracing.stop_chunk
+      path
+    rescue StandardError => e
+      warn "[prova] Could not save trace: #{e.message}"
+      nil
+    end
+
+    def capture_failure(name)
+      dir = artifact_dir(name)
+      FileUtils.mkdir_p(dir)
+      shot = File.join(dir, "failure.png")
+      dom = File.join(dir, "dom.html")
+      @page.screenshot(path: shot)
+      File.write(dom, @page.evaluate("() => document.querySelector('#prova-root')?.innerHTML ?? document.documentElement.outerHTML"))
+      [shot, dom]
+    rescue StandardError => e
+      warn "[prova] 失敗時の記録を保存できませんでした: #{e.class}: #{e.message}"
+      []
+    end
+
+    def artifact_dir(name)
+      slug = name.to_s.gsub(/[^\p{Alnum}_-]+/, "_")[0, 60]
+      File.join(config.artifacts_dir, "#{slug}-#{Digest::SHA256.hexdigest(name)[0, 10]}")
+    end
+
+    def warn_unsettled(reason)
+      warn "[prova] settle を #{config.settle_timeout}ms で打ち切りました（待っていた対象: #{reason}）" if reason
+    end
+
+    def measure(key)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      yield
+    ensure
+      @timings[key] += Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      @counts[key] += 1
+    end
+  end
+end

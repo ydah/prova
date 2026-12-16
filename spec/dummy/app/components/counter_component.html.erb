@@ -1,0 +1,8 @@
+<div class="counter" data-controller="counter" data-counter-count-value="<%= @start %>">
+  <span id="counter-label"><%= @label %></span>
+  <output role="status" aria-labelledby="counter-label" data-counter-target="output"><%= @start %></output>
+  <button type="button" data-action="counter#increment">+1</button>
+  <% if content.present? %>
+    <p class="counter__note"><%= content %></p>
+  <% end %>
+</div>

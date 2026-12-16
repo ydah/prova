@@ -1,0 +1,7 @@
+<div class="disclosure" data-controller="disclosure">
+  <button type="button" aria-expanded="false" aria-controls="disclosure-panel"
+          data-disclosure-target="button" data-action="disclosure#toggle"><%= @summary %></button>
+  <div id="disclosure-panel" class="disclosure__panel is-collapsed" data-disclosure-target="panel">
+    <%= content %>
+  </div>
+</div>

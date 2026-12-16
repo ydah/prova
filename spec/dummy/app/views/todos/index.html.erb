@@ -1,0 +1,7 @@
+<turbo-frame id="todos">
+  <ul>
+    <% @todos.each do |todo| %>
+      <li id="<%= dom_id(todo) %>"><%= todo.title %></li>
+    <% end %>
+  </ul>
+</turbo-frame>
