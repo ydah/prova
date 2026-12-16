@@ -42,7 +42,11 @@ module Prova
     end
 
     def isolation=(value)
-      @isolation = validate(:isolation, value, ISOLATIONS)
+      @isolation = validate_isolation(value)
+    end
+
+    def validate_isolation(value)
+      validate(:isolation, value, ISOLATIONS)
     end
 
     def launch_options

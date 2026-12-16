@@ -12,7 +12,7 @@ RSpec.configure do |config|
 
   config.prepend_before(:each, type: :browser) do |example|
     file = example.example_group.parent_groups.last.metadata[:file_path]
-    Prova.session.begin_test(example.full_description, unit: file)
+    Prova.session.begin_test(example.full_description, unit: file, isolation: example.metadata[:isolation])
   end
 
   # Run inside rspec-rails’ transaction, before it rolls back.

@@ -67,10 +67,10 @@ module Prova
       )
     end
 
-    def begin_test(name, unit: nil)
+    def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       start
-      isolate(unit)
+      isolate(unit, config.validate_isolation(isolation || config.isolation))
       @context.tracing.start_chunk(title: name) if tracing?
     end
 
@@ -139,19 +139,19 @@ module Prova
       page
     end
 
-    def isolate(unit)
+    def isolate(unit, isolation)
       changed = unit != @unit
       @unit = unit
       return unless @page
 
-      case config.isolation
+      case isolation
       when :context
         measure(:isolate) do
           @context.close
           open_context
         end
       when :test, :file
-        measure(:isolate) { @page.goto(HARNESS_PATH) } if changed || config.isolation == :test
+        measure(:isolate) { @page.goto(HARNESS_PATH) } if changed || isolation == :test
       end
     end
 

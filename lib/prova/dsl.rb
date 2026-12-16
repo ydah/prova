@@ -6,6 +6,10 @@ module Prova
   module DSL
     def page = Prova.session.page
 
+    def pause
+      page.pause unless Prova.config.headless
+    end
+
     def mount(renderable = nil, navigate: false, layout: nil, **options, &block)
       html = prova_renderer.render(renderable, **options, &block)
       Prova.session.mount(html, navigate: navigate, layout: layout)
