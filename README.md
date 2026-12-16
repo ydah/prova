@@ -1,39 +1,209 @@
 # Prova
 
-TODO: Delete this and the text below, and describe your gem
+Test Rails components in a real browser from RSpec or Minitest. Prova renders a
+component on the test thread, inserts its HTML into a page served by your Rails
+app, and returns a Playwright locator. The page loads your CSS and JavaScript.
+A Turbo Frame can read records created inside the current test transaction.
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/prova`. To experiment with that code, run `bin/console` for an interactive prompt.
+## Install in a Rails app
 
-## Installation
+Use Ruby 3.3+, Rails 8, Node.js 20+ and npm. The examples use rspec-rails 8
+or Minitest 6. Prova 0.1.0 uses playwright-ruby-client 1.65.x. The generator
+pins the npm package to the version the installed Ruby client expects.
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
+Add the local checkout to your app's Gemfile. Let Bundler require Prova at
+boot so it can register the middleware before Rails builds the test stack.
 
-Install the gem and add to the application's Gemfile by executing:
-
-```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+gem "prova", path: "../prova", group: :test
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
-
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```sh
+bundle install
+bin/rails generate prova:install
+npx playwright install chromium
 ```
 
-## Usage
+The generator creates an RSpec example if `spec/rails_helper.rb` exists.
+Otherwise it creates a Minitest example. Run the matching command.
 
-TODO: Write usage instructions here
+```sh
+bundle exec rspec spec/browser
+bin/rails test test/browser
+```
 
-## Development
+Use `--layout` if the application layout needs a signed-in user. This creates
+`app/views/layouts/prova.html.erb` and a test-only setting. Adjust its asset
+tags to match your app. Use `--skip-install` to edit `package.json` without
+running npm.
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+Importmap and Propshaft need no build step. With jsbundling-rails and
+cssbundling-rails, run your app's builds before the tests, for example
+`npm run build` and `npm run build:css`. Keep the asset builders running in
+watch mode while editing bundled JavaScript or CSS.
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+## RSpec
 
-## Contributing
+The generator adds `require "prova/rspec"` to `spec/rails_helper.rb`.
+Files in `spec/browser` get `type: :browser` automatically.
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/prova.
+```ruby
+require "rails_helper"
+
+RSpec.describe CounterComponent do
+  it "increments the counter" do
+    root = mount described_class.new(start: 1)
+    root.get_by_role("button", name: "+1").click
+    expect(root.get_by_role("status")).to have_text("2")
+  end
+end
+```
+
+## Minitest
+
+```ruby
+require "test_helper"
+require "prova/minitest"
+
+class CounterTest < Prova::TestCase
+  test "increments the counter" do
+    root = mount CounterComponent.new(start: 1)
+    root.get_by_role("button", name: "+1").click
+    expect_element(root.get_by_role("status")).to_have_text("2")
+  end
+end
+```
+
+## Mount components and HTML
+
+`mount` accepts ViewComponent and Phlex objects, partials, inline ERB and
+trusted HTML. It replaces the contents of `#prova-root`. Scripts in the HTML
+can run. Use `page` for the underlying Playwright page.
+
+```ruby
+mount(DisclosureComponent.new(summary: "Details")) { "Body" }
+mount(partial: "todos/todo", locals: { todo: todo })
+mount(inline: "<%= render CounterComponent.new %>")
+mount '<div data-controller="clock"></div>'
+mount CounterComponent.new, navigate: true
+render_turbo_stream '<turbo-stream action="remove" target="todo_1"></turbo-stream>'
+```
+
+`navigate: true` loads a full page for code that runs on initial page load.
+Prova serves the harness at `/__prova__/harness` only in the Rails test
+environment. Rendering uses a test request. Use a system test for sign-in
+flows or navigation across pages.
+
+With ViewComponent, use `with_request_url`, `with_controller_class` or
+`with_variant` around a mount. Prova keeps ViewComponent's test helpers on a
+separate object so their `page` method cannot replace Playwright's.
+
+```ruby
+with_request_url("/todos?x=1") { mount CounterComponent.new }
+mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
+```
+
+## Isolation and configuration
+
+Each test process owns a browser session. Use process-based parallelism.
+Prova clears the mounted DOM, cookies and local and session storage after
+each test. Timers, event listeners and module state can survive page reuse.
+
+| `PROVA_ISOLATION` | When the page is reset |
+| --- | --- |
+| `none` | Reuse the page across files |
+| `file` (default) | Reload on a change of RSpec file or Minitest class |
+| `test` | Reload before each test |
+| `context` | Open a new browser context for each test |
+
+Set `isolation: :test` on an RSpec group or call `isolation :test` in a
+Minitest class to override the default. Configure the suite before its first
+browser test.
+
+```ruby
+Prova.configure do |config|
+  config.browser = :chromium
+  config.viewport = { width: 1280, height: 720 }
+  config.layout = "application"
+  config.parent_controller = "ActionController::Base"
+  config.render_controller = "ApplicationController"
+  config.action_timeout = 5_000
+  config.expect_timeout = 5_000
+  config.settle_timeout = 2_000
+  config.fail_on_js_errors = true
+  config.trace = :off
+  config.artifacts_dir = "tmp/prova"
+end
+```
+
+Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
+Turbo and Stimulus connections. Expose the Stimulus application as
+`window.Stimulus` to enable the connection check. If the wait times out,
+Prova warns and returns the locator. Playwright assertions retry separately.
+
+## Debug failures
+
+Uncaught JavaScript errors fail the test. Server exceptions propagate with
+their Ruby backtraces. Look in `tmp/prova` for `failure.png` and `dom.html`.
+Set `PROVA_TRACE=retain_on_failure` to keep Playwright traces for failures or
+`PROVA_TRACE=on` for every test. Traces and screenshots may contain test data.
+
+```sh
+PROVA_TRACE=retain_on_failure bundle exec rspec spec/browser
+npx playwright show-trace tmp/prova/TEST_DIRECTORY/trace.zip
+```
+
+Use `HEADED=1` and call `pause` in a test to open the Playwright inspector.
+Use `PROVA_STATS=1` to print timings at shutdown. Set `PROVA_CHANNEL=chrome`
+or `PROVA_EXECUTABLE_PATH` to use an installed browser. Set `PLAYWRIGHT_CLI`
+to override the default driver at `./node_modules/.bin/playwright`.
+
+## Compare screenshots
+
+```ruby
+expect(button).to match_screenshot("save")            # RSpec
+expect_element(button).to_match_screenshot("save")   # Minitest
+```
+
+Use a unique name per test file. Prova waits for two identical captures.
+The first run writes a PNG under `__screenshots__` beside the test and fails
+so you can review the baseline. The filename includes the browser and OS.
+Commit the reviewed PNG. Set `PROVA_UPDATE_SCREENSHOTS=1` for a targeted
+run to replace it. A mismatch saves the actual image under `tmp/prova`.
+
+## Rerun tests on save
+
+Run `bin/prova watch` in your application directory on a system with
+`fork`. It preloads Rails in the test environment and runs each suite in a
+child process. Press Enter to run everything, `f` to retry failures from the
+last run, or `q` to quit.
+
+Editing a browser test runs that file. Component templates, Ruby classes and
+Stimulus controllers select tests by filename. Unmatched changes run both
+browser suites. Changes to `config/`, `lib/` or `Gemfile.lock` restart the
+watcher.
+
+To reuse a local browser across ordinary test commands, run
+`bin/prova browser start` and later `bin/prova browser stop`. The watcher
+reuses a running browser and stops only the one it started. Set
+`PROVA_WS_ENDPOINT` to use a Playwright browser server you manage.
+
+## Develop Prova
+
+```sh
+bundle install
+npm ci
+npx playwright install chromium firefox webkit
+bundle exec rake
+PROVA_BROWSER=firefox bundle exec rake
+PROVA_BROWSER=webkit bundle exec rake
+```
+
+The test suite boots a Rails app in `spec/dummy` with in-memory SQLite.
+It also runs four deliberately failing examples in a subprocess to check
+the messages and artifacts. Prova calls the Ruby client's internal
+`_assertions` API. Check both assertion adapters when upgrading Playwright.
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+[MIT](LICENSE.txt)

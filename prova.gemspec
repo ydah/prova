@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.summary = "Test Rails components in a real browser with RSpec or Minitest"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
-  spec.files = Dir["exe/prova", "lib/**/*", "README.md", "LICENSE.txt"]
+  spec.files = Dir["exe/prova", "lib/**/*", "README.md", "CHANGELOG.md", "LICENSE.txt"]
   spec.bindir = "exe"
   spec.executables = ["prova"]
 
