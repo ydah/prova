@@ -1,0 +1,82 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "open3"
+require "prova/watch"
+
+RSpec.describe Prova::Watch do
+  let(:watch) { described_class.new }
+  let(:counter) { "spec/browser/widgets/counter_component_spec.rb" }
+  let(:mini) { "test/browser/counter_component_test.rb" }
+  let(:other) { "spec/browser/other_spec.rb" }
+
+  around do |example|
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        [counter, mini, other].each do |path|
+          FileUtils.mkdir_p(File.dirname(path))
+          FileUtils.touch(path)
+        end
+        example.run
+      end
+    end
+  end
+
+  it "runs the edited test alone" do
+    expect(watch.targets([counter])).to eq([counter])
+    expect(watch.targets([mini])).to eq([mini])
+  end
+
+  it "matches nested components, templates and Stimulus files in both suites" do
+    %w[app/components/counter_component.rb app/components/counter_component.html.erb
+       app/javascript/controllers/counter_controller.js].each do |file|
+      expect(watch.targets([file])).to contain_exactly(counter, mini)
+    end
+  end
+
+  it "runs everything if any edit has no match" do
+    expect(watch.targets([counter, "app/views/shared/_row.html.erb"])).to contain_exactly(counter, mini, other)
+  end
+
+  it "restarts when the preloaded application changes" do
+    %w[config/routes.rb lib/utils.rb Gemfile.lock].each do |file|
+      expect(watch.targets([file])).to eq(:restart)
+    end
+  end
+
+  it "reruns only failing examples in separate RSpec and Minitest processes" do
+    skip unless Process.respond_to?(:fork)
+    File.write(counter, <<~RUBY)
+      RSpec.describe "counter" do
+        it("passes") { puts "rspec ok" }
+        it("fails") do
+          puts "rspec bad"
+          raise "broken"
+        end
+      end
+    RUBY
+    File.write(mini, <<~RUBY)
+      require "active_support/testing/autorun"
+      require "rails/test_unit/line_filtering"
+      class CounterTest < Minitest::Test
+        extend Rails::LineFiltering
+        def test_ok
+          puts "minitest ok"
+          assert true
+        end
+
+        def test_bad
+          puts "minitest bad"
+          flunk
+        end
+      end
+    RUBY
+    output, status = Open3.capture2e(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run",
+                                     stdin_data: "fq")
+    expect(status).to be_success, output
+    %w[rspec minitest].each do |name|
+      expect(output.scan("#{name} ok").size).to eq(1), output
+      expect(output.scan("#{name} bad").size).to eq(2), output
+    end
+  end
+end

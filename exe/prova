@@ -11,6 +11,19 @@ when %w[browser start]
   puts server.start
 when %w[browser stop]
   server.stop
+when ["watch"]
+  require "prova/watch"
+  abort "Run prova watch from a Rails application" unless Rails.application
+
+  begin
+    server.start unless Prova.config.ws_endpoint
+    result = Prova::Watch.new.run
+  ensure
+    server.stop if server.started_endpoint && server.endpoint == server.started_endpoint
+  end
+  if result == :restart
+    Bundler.with_unbundled_env { exec "bundle", "exec", "prova", "watch" }
+  end
 else
-  abort "Usage: prova browser start | browser stop"
+  abort "Usage: prova browser start | browser stop | watch"
 end

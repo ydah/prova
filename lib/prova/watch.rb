@@ -1,0 +1,110 @@
+# frozen_string_literal: true
+
+require "listen"
+require "io/console"
+require "json"
+
+module Prova
+  class Watch
+    RESTART = %r{\A(?:config/|lib/|Gemfile\.lock\z)}
+    TESTS = "{spec/browser/**/*_spec.rb,test/browser/**/*_test.rb}"
+
+    def targets(changes = [])
+      return :restart if changes.any?(RESTART)
+
+      tests = Dir.glob(TESTS)
+      return tests if changes.empty?
+
+      changes.flat_map do |path|
+        next path if tests.include?(path)
+        return tests unless path.start_with?("app/components/", "app/javascript/")
+
+        stem = File.basename(path).split(".").first.sub(/_controller\z/, "_component")
+        matches = tests.select { |test| test.end_with?("/#{stem}_spec.rb", "/#{stem}_test.rb") }
+        return tests if matches.empty?
+
+        matches
+      end.uniq
+    end
+
+    def run
+      raise Prova::Error, "Watch mode requires fork" unless Process.respond_to?(:fork)
+
+      events = Queue.new
+      listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/},
+                           only: %r{\A(?:app/|spec/browser/|test/browser/|config/|lib/|Gemfile\.lock\z)}) do |*changes|
+        events << changes.flatten
+      end
+      listener.start
+      keyboard = Thread.new do
+        while (key = $stdin.tty? ? $stdin.getch : $stdin.getc)
+          events << key
+        end
+      end
+
+      puts "[prova] Enter: run all, f: run failures, q: quit"
+      failed = run_tests(targets)
+      loop do
+        event = events.pop
+        case event
+        when "q", "\u0003" then return
+        when "f" then files = failed
+        when "\r", "\n" then files = targets
+        when Array then files = targets(event)
+        else next
+        end
+        return :restart if files == :restart
+
+        failed = run_tests(files)
+      end
+    rescue Interrupt
+      nil
+    ensure
+      keyboard&.kill
+      listener&.stop
+    end
+
+    private
+
+    def run_tests(files)
+      files.group_by { |file| file.start_with?("spec/") }.flat_map do |rspec, paths|
+        IO.pipe do |reader, writer|
+          pid = fork do
+            reader.close
+            $stdout.sync = true
+            ARGV.clear
+            failures = rspec ? run_rspec(paths) : run_minitest(paths)
+            Prova.shutdown
+            writer.write(JSON.generate(failures))
+            exit! 0
+          end
+          writer.close
+          result = reader.read
+          Process.wait2(pid).last.success? && !result.empty? ? JSON.parse(result) : paths
+        end
+      end
+    end
+
+    def run_rspec(paths)
+      require "rspec/core"
+      status = RSpec::Core::Runner.run(paths)
+      failures = RSpec.configuration.reporter.failed_examples.map { |example| example.id.delete_prefix("./") }
+      status.nonzero? && failures.empty? ? paths : failures
+    end
+
+    def run_minitest(paths)
+      require "rails/test_unit/runner"
+      $LOAD_PATH.unshift(File.expand_path("test"))
+      Rails::TestUnit::Runner.load_tests(paths)
+      reporter = Minitest::StatisticsReporter.new
+      plugin = Module.new
+      plugin.define_singleton_method(:minitest_plugin_init) { |_| Minitest.reporter << reporter }
+      Minitest.register_plugin(plugin)
+      Minitest.run
+      reporter.results.reject(&:skipped?).map do |result|
+        file, line = result.source_location
+        "#{file.delete_prefix("#{Dir.pwd}/")}:#{line}"
+      end
+    end
+  end
+end
