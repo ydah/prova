@@ -10,7 +10,9 @@ Gem::Specification.new do |spec|
   spec.summary = "Test Rails components in a real browser with RSpec or Minitest"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
-  spec.files = Dir["lib/**/*", "README.md", "LICENSE.txt"]
+  spec.files = Dir["exe/prova", "lib/**/*", "README.md", "LICENSE.txt"]
+  spec.bindir = "exe"
+  spec.executables = ["prova"]
 
   spec.add_dependency "actionpack", ">= 8.0"
   spec.add_dependency "playwright-ruby-client", "~> 1.65.1"

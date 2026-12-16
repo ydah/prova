@@ -14,6 +14,7 @@ module Prova
 end
 
 require_relative "prova/configuration"
+require_relative "prova/browser_server"
 require_relative "prova/server"
 require_relative "prova/harness"
 require_relative "prova/renderer"

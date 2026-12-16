@@ -100,9 +100,7 @@ module Prova
     end
 
     def stop
-      steps = [-> { @context&.close }, -> { @browser&.close }]
-      steps << -> { @execution&.stop } unless config.ws_endpoint
-      steps << -> { @server&.stop }
+      steps = [-> { @context&.close }, -> { @browser&.close }, -> { @execution&.stop }, -> { @server&.stop }]
       steps.each do |step|
         step.call
       rescue StandardError => e
@@ -115,9 +113,9 @@ module Prova
     private
 
     def launch_browser
-      if config.ws_endpoint
-        @execution = Playwright.connect_to_browser_server(config.ws_endpoint, browser_type: config.browser.to_s)
-        @browser = @execution.browser
+      endpoint = config.ws_endpoint || BrowserServer.new(config).endpoint
+      if endpoint
+        @browser = Playwright.connect_to_browser_server(endpoint, browser_type: config.browser.to_s).browser
       else
         @execution = Playwright.create(playwright_cli_executable_path: config.playwright_cli)
         @browser = @execution.playwright.public_send(config.browser).launch(**config.launch_options)

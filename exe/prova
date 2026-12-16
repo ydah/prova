@@ -1,0 +1,16 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+ENV["RAILS_ENV"] = "test"
+require "prova"
+require File.expand_path("config/environment") if File.file?("config/environment.rb")
+
+server = Prova::BrowserServer.new(Prova.config)
+case ARGV
+when %w[browser start]
+  puts server.start
+when %w[browser stop]
+  server.stop
+else
+  abort "Usage: prova browser start | browser stop"
+end

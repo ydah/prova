@@ -24,6 +24,15 @@ module Prova
         run "npm install --save-dev --save-exact playwright@#{version}", abort_on_failure: true unless options[:skip_install]
       end
 
+      def create_binstub
+        create_file "bin/prova", <<~RUBY, skip: true
+          #!/usr/bin/env ruby
+          require_relative "../config/boot"
+          load Gem.bin_path("prova", "prova")
+        RUBY
+        chmod "bin/prova", 0o755 if behavior == :invoke
+      end
+
       def configure_tests
         helper = File.join(destination_root, "spec/rails_helper.rb")
         if File.exist?(helper)

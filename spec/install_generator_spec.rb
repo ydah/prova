@@ -23,6 +23,7 @@ RSpec.describe "prova:install" do
       "esbuild" => "0.25.0", "playwright" => Playwright::COMPATIBLE_PLAYWRIGHT_VERSION
     )
     expect(@root.join("test/browser/prova_test.rb").read).to include("Prova::TestCase", "expect_element")
+    expect(@root.join("bin/prova")).to be_executable
     expect(@root.join("config/initializers/prova.rb")).not_to exist
   end
 
