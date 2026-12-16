@@ -2,6 +2,10 @@
 
 module Prova
   module Matchers
+    def match_screenshot(name)
+      Screenshot.new(name, caller_locations(1, 1).first.path, Prova.config.expect_timeout)
+    end
+
     class Matcher
       attr_reader :failure_message
       alias failure_message_when_negated failure_message

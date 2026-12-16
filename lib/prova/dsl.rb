@@ -47,6 +47,11 @@ module Prova
       @test_case = test_case
     end
 
+    def to_match_screenshot(name)
+      screenshot = Screenshot.new(name, caller_locations(1, 1).first.path, @timeout)
+      @test_case.assert screenshot.matches?(@target), screenshot.failure_message
+    end
+
     def method_missing(name, *args, **kwargs)
       return super unless assertion?(name)
 
