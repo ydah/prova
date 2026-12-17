@@ -52,14 +52,14 @@ module Prova
       @test_case.assert screenshot.matches?(@target), screenshot.failure_message
     end
 
-    def method_missing(name, *args, **kwargs)
+    def method_missing(name, ...)
       return super unless assertion?(name)
 
       @test_case.assertions += 1 if @test_case.respond_to?(:assertions=)
-      @target._assertions(@timeout, false, nil).public_send(name, *args, **kwargs)
+      @target._assertions(@timeout, false, nil).public_send(name, ...)
       self
     rescue Playwright::AssertionError => e
-      raise e unless defined?(::Minitest::Assertion) && @test_case.is_a?(::Minitest::Assertions)
+      raise unless minitest?
 
       raise ::Minitest::Assertion, e.message
     end
@@ -67,6 +67,10 @@ module Prova
     def respond_to_missing?(name, include_private = false) = assertion?(name) || super
 
     private
+
+    def minitest?
+      defined?(::Minitest::Assertion) && @test_case.is_a?(::Minitest::Assertions)
+    end
 
     def assertion?(name) = name.start_with?("to_", "not_to_")
   end
