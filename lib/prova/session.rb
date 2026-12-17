@@ -6,7 +6,19 @@ module Prova
     ROOT = "#prova-root"
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
 
-    Result = Struct.new(:js_errors, :server_errors, :artifacts, keyword_init: true)
+    Result = Struct.new(:js_errors, :server_errors, :artifacts, keyword_init: true) do
+      def failed?(config)
+        server_errors.any? || (config.fail_on_js_errors && js_errors.any?)
+      end
+
+      def raise_if_failed!(js_error_class)
+        return unless failed?(Prova.config)
+
+        raise server_errors.first if server_errors.any?
+
+        raise js_error_class, "ページで JavaScript エラーが発生しました:\n#{js_errors.join("\n")}"
+      end
+    end
 
     attr_reader :config, :server, :timings, :counts, :last_html
 
@@ -75,26 +87,17 @@ module Prova
     end
 
     def finish_test(failed:)
-      return Result.new(js_errors: [], server_errors: [], artifacts: []) unless @started
+      result = Result.new(js_errors: [], server_errors: [], artifacts: [])
+      return result unless @started
 
-      server_errors = @server.take_errors
       @page = nil if @page&.closed?
-      failed ||= server_errors.any? || (config.fail_on_js_errors && @lock.synchronize { @page_errors.any? })
-      artifacts = @page && failed ? capture_failure(@test_name) : []
+      collect_errors(result)
+      result.artifacts.concat(capture_failure(@test_name)) if failed || result.failed?(config)
 
-      measure(:reset) do
-        @page&.evaluate("() => window.__prova__?.reset()")
-        @context.clear_cookies
-      end
-      # Disconnect callbacks can issue requests before the test transaction rolls back.
-      unless @server.wait_for_pending_requests
-        server_errors << ServerError.new("Timed out waiting for pending requests")
-      end
-      server_errors.concat(@server.take_errors)
-      js_errors = @lock.synchronize { @page_errors.slice!(0..) }
-      failed ||= server_errors.any? || (config.fail_on_js_errors && js_errors.any?)
-      artifacts << stop_trace(failed) if tracing?
-      Result.new(js_errors: js_errors, server_errors: server_errors, artifacts: artifacts.compact)
+      reset_page(result)
+      collect_errors(result)
+      stop_trace(result, failed: failed) if tracing?
+      result
     ensure
       MountRegistry.clear
     end
@@ -111,6 +114,22 @@ module Prova
     end
 
     private
+
+    def collect_errors(result)
+      result.server_errors.concat(@server.take_errors)
+      result.js_errors.concat(@lock.synchronize { @page_errors.slice!(0..) })
+    end
+
+    def reset_page(result)
+      measure(:reset) do
+        @page&.evaluate("() => window.__prova__?.reset()")
+        @context.clear_cookies
+      end
+      # Disconnect callbacks can issue requests before the test transaction rolls back.
+      unless @server.wait_for_pending_requests
+        result.server_errors << ServerError.new("Timed out waiting for pending requests")
+      end
+    end
 
     def launch_browser
       endpoint = config.ws_endpoint || BrowserServer.new(config).endpoint
@@ -161,17 +180,20 @@ module Prova
 
     def tracing? = config.trace != :off
 
-    def stop_trace(keep)
-      path = File.join(artifact_dir(@test_name), "trace.zip") if keep || config.trace == :on
-      FileUtils.mkdir_p(File.dirname(path)) if path
-      path ? @context.tracing.stop_chunk(path: path) : @context.tracing.stop_chunk
-      path
+    def stop_trace(result, failed:)
+      if config.trace == :on || failed || result.failed?(config)
+        path = File.join(artifact_dir(@test_name), "trace.zip")
+        FileUtils.mkdir_p(File.dirname(path))
+      end
+      @context.tracing.stop_chunk(path: path)
+      result.artifacts << path if path
     rescue StandardError => e
       warn "[prova] Could not save trace: #{e.message}"
-      nil
     end
 
     def capture_failure(name)
+      return [] unless @page
+
       dir = artifact_dir(name)
       FileUtils.mkdir_p(dir)
       shot = File.join(dir, "failure.png")

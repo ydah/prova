@@ -22,9 +22,6 @@ RSpec.configure do |config|
       lines = (example.metadata[:extra_failure_lines] ||= [])
       result.artifacts.each { |path| lines << "[prova] #{path}" }
     end
-    raise result.server_errors.first if result.server_errors.any?
-    if Prova.config.fail_on_js_errors && result.js_errors.any?
-      raise Prova::JavaScriptError, "ページで JavaScript エラーが発生しました:\n#{result.js_errors.join("\n")}"
-    end
+    result.raise_if_failed!(Prova::JavaScriptError)
   end
 end

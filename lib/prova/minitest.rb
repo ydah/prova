@@ -25,10 +25,7 @@ module Prova
     def after_teardown
       result = Prova.session.finish_test(failed: !passed?)
       result.artifacts.each { |path| puts "[prova] #{path}" }
-      raise result.server_errors.first if result.server_errors.any?
-      if Prova.config.fail_on_js_errors && result.js_errors.any?
-        raise ::Minitest::Assertion, "ページで JavaScript エラーが発生しました:\n#{result.js_errors.join("\n")}"
-      end
+      result.raise_if_failed!(::Minitest::Assertion)
     ensure
       super
     end
