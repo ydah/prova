@@ -33,12 +33,15 @@ RSpec.describe Prova::BrowserServer do
   end
 
   it "ignores malformed metadata while the launcher holds the lock" do
-    File.open(File.join(config.artifacts_dir, "browser.json"), "w") do |file|
-      file.flock(File::LOCK_EX)
-      file.write("null")
-      file.flush
+    server.start
+    path = File.join(config.artifacts_dir, "browser.json")
+    metadata = JSON.parse(File.read(path))
+    [nil, 42, "ws://example.org:1234/path", "ws://127.0.0.1:1234/path/extra"].each do |endpoint|
+      File.write(path, JSON.generate(metadata.merge("endpoint" => endpoint)))
       expect(server.endpoint).to be_nil
     end
+    File.write(path, "null")
+    expect(server.endpoint).to be_nil
   end
 
   it "reports a launch failure without leaving an endpoint" do

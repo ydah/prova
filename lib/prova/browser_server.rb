@@ -4,6 +4,8 @@ require "json"
 
 module Prova
   class BrowserServer
+    LOCAL_ENDPOINT = %r{\Aws://127\.0\.0\.1:\d+/\w+\z}
+
     attr_reader :started_endpoint
 
     def initialize(config)
@@ -15,11 +17,10 @@ module Prova
       File.open(@path) do |file|
         return if file.flock(File::LOCK_SH | File::LOCK_NB)
 
-        record = JSON.parse(file.read)
-        return unless record.is_a?(Hash) && record["endpoint"].is_a?(String)
-        return unless record["browser"] == @config.browser.to_s && record["options"] == fingerprint
+        record = JSON.parse(file.read, symbolize_names: true)
+        return unless record in { browser:, options:, endpoint: LOCAL_ENDPOINT => url }
 
-        record["endpoint"] if %r{\Aws://127\.0\.0\.1:\d+/\w+\z}.match?(record["endpoint"])
+        url if browser == @config.browser.to_s && options == fingerprint
       end
     rescue Errno::ENOENT, JSON::ParserError
       nil
