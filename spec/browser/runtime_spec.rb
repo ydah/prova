@@ -6,6 +6,13 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { mount '<section data-controller="disclosure"></section>' }.to output(/window.Stimulus/).to_stderr
   end
 
+  it "reports an outstanding Turbo navigation before a missing Stimulus connection" do
+    page.evaluate("delete window.Stimulus")
+    page.evaluate('document.documentElement.setAttribute("aria-busy", "true")')
+    allow(Prova.config).to receive(:settle_timeout).and_return(0)
+    expect { mount '<section data-controller="disclosure"></section>' }.to output(/waiting for turbo-drive/).to_stderr
+  end
+
   it "waits for fetch before returning the mounted root" do
     page.route("**/slow", ->(route, _request) { route.fulfill(body: "ready") })
     root = mount <<~HTML
