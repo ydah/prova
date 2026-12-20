@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prova · Browser tests for Rails components</title>
+  <meta name="description" content="Mount a Rails component in a real browser with Playwright. Test interactions, Turbo updates and screenshots from RSpec or Minitest.">
+  <link rel="icon" type="image/svg+xml" href="prova.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="counter.js"></script>
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="./"><img src="prova.svg" width="38" height="38" alt="">Prova</a>
+    <a href="reference/">Reference Guide</a>
+    <a href="https://github.com/ydah/prova">GitHub ↗</a>
+  </nav>
+</header>
+<main>
+  <section class="intro">
+    <h1>Test Rails components<br> in a real browser.</h1>
+    <p>Mount a component with your app’s CSS and JavaScript.<br> Use Playwright from RSpec or Minitest to check what happens next.</p>
+    <div class="actions">
+      <a class="primary" href="#install">Get started →</a>
+      <a href="reference/">Reference Guide</a>
+    </div>
+  </section>
+  <section id="demo" class="sample" aria-label="Interactive counter example">
+    <div class="editor">
+      <div class="switch" role="group" aria-label="Test framework" hidden>
+        <button aria-pressed="true" aria-controls="rspec">RSpec</button>
+        <button aria-pressed="false" aria-controls="minitest">Minitest</button>
+      </div>
+      <pre id="rspec"><code><b>it</b> <i>"increments the counter"</i> <b>do</b>
+  root = mount CounterComponent.new(
+    start: <em>1</em>
+  )
+  button = root.get_by_role(<i>"button"</i>)
+  button.click
+
+  count = root.get_by_role(<i>"status"</i>)
+  expect(count).to <b>have_text</b>(<i>"2"</i>)
+<b>end</b></code></pre>
+      <pre id="minitest" hidden><code><b>test</b> <i>"increments the counter"</i> <b>do</b>
+  root = mount CounterComponent.new(
+    start: <em>1</em>
+  )
+  button = root.get_by_role(<i>"button"</i>)
+  button.click
+
+  count = root.get_by_role(<i>"status"</i>)
+  expect_element(count).<b>to_have_text</b>(<i>"2"</i>)
+<b>end</b></code></pre>
+      <a id="source" href="reference/#rspec">Full example →</a>
+    </div>
+    <div class="preview">
+      <div class="toolbar"><span aria-hidden="true"></span>CounterComponent<button id="reset" hidden>Reset</button></div>
+      <div class="stage">
+        <div class="counter">
+          <label for="count">Count</label>
+          <output id="count">1</output>
+          <button id="increment" disabled>+1</button>
+        </div>
+      </div>
+      <p id="result" aria-live="polite">Click +1 to check the expected value of 2.</p>
+      <noscript>Enable JavaScript to try the counter.</noscript>
+    </div>
+  </section>
+  <div class="start">
+    <section id="install">
+      <h2>Quick start</h2>
+      <p>Use Ruby 3.3+, Rails 8, Node.js 20+ and npm. Add Prova to your Rails app’s Gemfile.</p>
+      <pre><code>gem "prova", group: :test</code></pre>
+      <p>Install the gem and set up Chromium.</p>
+      <pre><code>bundle install
+bin/rails generate prova:install
+npx playwright install chromium</code></pre>
+      <p>Run <code>bundle exec rspec spec/browser</code> for RSpec or <code>bin/rails test test/browser</code> for Minitest.</p>
+    </section>
+    <section class="topics">
+      <h2>Reference Guide</h2>
+      <a href="reference/#install">Set up your Rails app</a>
+      <a href="reference/#mount">Mount a component or partial</a>
+      <a href="reference/#isolation">Choose when to reset the browser</a>
+      <a href="reference/#debug">Inspect a failed test</a>
+      <a href="reference/#screenshots">Compare screenshots</a>
+      <a href="reference/#watch">Rerun tests on save</a>
+    </section>
+  </div>
+</main>
+<footer><a href="https://rubygems.org/gems/prova">RubyGems</a><a href="https://github.com/ydah/prova/blob/master/CHANGELOG.md">Changelog</a><a href="https://github.com/ydah/prova/blob/master/LICENSE.txt">MIT License</a></footer>
+</body>
+</html>

@@ -1,9 +1,36 @@
-# Prova
+<h1 align="center">
+  <a href="https://ydah.github.io/prova/"><img src="docs/prova.svg" width="92" alt=""></a><br>
+  Prova
+</h1>
 
-Test Rails components in a real browser from RSpec or Minitest. Prova renders a
-component on the test thread, inserts its HTML into a page served by your Rails
-app, and returns a Playwright locator. The page loads your CSS and JavaScript.
-A Turbo Frame can read records created inside the current test transaction.
+<p align="center"><strong>Test Rails components in a real browser with RSpec or Minitest.</strong></p>
+
+<p align="center">
+  <a href="https://rubygems.org/gems/prova"><img src="https://img.shields.io/gem/v/prova?style=flat-square&amp;label=gem&amp;color=5041dc&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
+  <a href="prova.gemspec"><img src="https://img.shields.io/badge/Ruby-3.3%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby 3.3 or later"></a>
+  <a href="https://github.com/ydah/prova/actions/workflows/main.yml"><img src="https://github.com/ydah/prova/actions/workflows/main.yml/badge.svg?branch=master" alt="Browser tests"></a>
+</p>
+
+<p align="center">
+  <a href="https://ydah.github.io/prova/#demo">Try the counter</a> ·
+  <a href="#install-in-a-rails-app">Installation</a> ·
+  <a href="#rspec">RSpec</a> ·
+  <a href="#minitest">Minitest</a> ·
+  <a href="https://ydah.github.io/prova/reference/">Reference Guide</a>
+</p>
+
+Mount a component, click a button, and check what the user sees.
+
+```ruby
+root = mount CounterComponent.new(start: 1)
+root.get_by_role("button", name: "+1").click
+expect(root.get_by_role("status")).to have_text("2")
+```
+
+Prova renders the component on the test thread and returns a Playwright
+locator. The browser loads your Rails app’s CSS and JavaScript, so you can
+test Stimulus interactions and Turbo updates. A Turbo Frame can read records
+created inside the current test transaction.
 
 ## Install in a Rails app
 
@@ -11,11 +38,11 @@ Use Ruby 3.3+, Rails 8, Node.js 20+ and npm. The examples use rspec-rails 8
 or Minitest 6. Prova 0.1.0 uses playwright-ruby-client 1.65.x. The generator
 pins the npm package to the version the installed Ruby client expects.
 
-Add the local checkout to your app's Gemfile. Let Bundler require Prova at
+Add Prova to your app's Gemfile. Let Bundler require Prova at
 boot so it can register the middleware before Rails builds the test stack.
 
 ```ruby
-gem "prova", path: "../prova", group: :test
+gem "prova", group: :test
 ```
 
 ```sh
@@ -43,6 +70,10 @@ cssbundling-rails, run your app's builds before the tests, for example
 watch mode while editing bundled JavaScript or CSS.
 
 ## RSpec
+
+The examples below use the [counter component](spec/dummy/app/components/counter_component.html.erb)
+and its [Stimulus controller](spec/dummy/app/javascript/controllers/counter_controller.js)
+from Prova's test app.
 
 The generator adds `require "prova/rspec"` to `spec/rails_helper.rb`.
 Files in `spec/browser` get `type: :browser` automatically.
