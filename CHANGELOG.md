@@ -32,6 +32,8 @@
 - Mount again after a test that replaces the document or visits another page
 - Wait for Action Cable channels to unsubscribe before a test ends
 - Stop a navigation started at the end of a test from failing it or the next one
+- Load the page again after a test that ends during a request, because its callback can still navigate
+- Fix refused connections on macOS in processes forked after the browser started
 - Print all messages in English
 
 ## v0.1.0 - 2026-12-19

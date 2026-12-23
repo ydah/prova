@@ -37,6 +37,8 @@ module Prova
 
     def session
       if @session.nil? || @session_pid != Process.pid
+        # On macOS the child reuses a file descriptor of the parent's server, and collecting that server closes it.
+        (@inherited ||= []) << @session if @session
         @session_pid = Process.pid
         @session = Session.new(config)
         at_exit { Prova.shutdown }

@@ -138,6 +138,25 @@ RSpec.describe Prova::Session do
     run_test { |page| expect(page.url).to end_with("/__prova__/harness") }
   end
 
+  it "works in a process forked after the browser started" do
+    skip unless Process.respond_to?(:fork)
+    Prova.session.start
+    reader, writer = IO.pipe
+    pid = fork do
+      Prova.session.begin_test("child", unit: "child")
+      GC.start
+      writer.write(Prova.session.mount("<p>ready</p>").inner_text)
+      Prova.shutdown
+    rescue StandardError => e
+      writer.write(e.message)
+    ensure
+      exit!
+    end
+    writer.close
+    Process.wait(pid)
+    expect(reader.read).to eq("ready")
+  end
+
   it "recovers from a crashed page" do
     skip "chrome://crash needs Chromium" unless config.browser == :chromium
     session.begin_test("crash", unit: "file")
