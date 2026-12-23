@@ -170,10 +170,21 @@ module Prova
       case @page&.evaluate("() => window.__prova__?.reset()")
       when "leaving" then close_page
       when "leftovers" then @context_stale = true
+      when "changed" then @isolation == :none ? @context_stale = true : reload_page
       end
     rescue Playwright::Error
       # The navigation committed before the reset finished.
       close_page
+    end
+
+    # Much faster than opening a page in a new context.
+    def reload_page
+      return if @context_stale
+
+      # Do not render the harness for the user of this test.
+      @context.clear_cookies
+      @page.goto(HARNESS_PATH)
+      @server.wait_for_cable
     end
 
     def close_page

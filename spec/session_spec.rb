@@ -111,6 +111,19 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "keeps the page after a test that opens a WebSocket" do
+    pages = Array.new(2) do
+      run_test do |page|
+        session.mount(ApplicationController.render(inline: '<%= turbo_stream_from "x" %>', layout: false))
+        expect(ActionCable.server.connections.size).to eq(1)
+        page
+      end
+      session.page
+    end
+    expect(pages.uniq.size).to eq(1)
+    expect(ActionCable.server.connections).to be_empty
+  end
+
   it "starts on the harness after a test that visits another page" do
     run_test { |page| page.goto("/profile") }
     run_test { |page| expect(page.url).to end_with("/__prova__/harness") }
