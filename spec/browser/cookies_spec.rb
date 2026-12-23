@@ -31,12 +31,6 @@ RSpec.describe "Cookies" do
     expect { mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>') }.not_to output.to_stderr
   end
 
-  it "reports errors raised in an Action Cable channel" do
-    sign_in_as("boom")
-    expect { mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>') }.to output(/stream/).to_stderr
-    expect(Prova.session.server.take_errors.map(&:message)).to eq(["boom from channel"])
-  end
-
   it "leaves out cookies of other sites" do
     page.context.add_cookies([{ name: "other", value: "1", url: "https://example.com" }])
     expect(cookies[:other]).to be_nil

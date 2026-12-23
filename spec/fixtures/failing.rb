@@ -28,4 +28,9 @@ RSpec.describe "失敗の見え方", type: :browser do
 
     root.get_by_role("button", name: "存在しない").click(timeout: 300)
   end
+
+  it "raises in an Action Cable channel" do
+    cookies[:name] = ActionDispatch::TestRequest.create.cookie_jar.tap { |jar| jar.signed[:name] = "boom" }[:name]
+    mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>')
+  end
 end
