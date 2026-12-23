@@ -5,6 +5,13 @@ module Prova
     HARNESS_PATH = "/__prova__/harness"
     ROOT = "#prova-root"
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
+    # Page and context methods whose effects outlive a reload.
+    STICKY_METHODS = %i[
+      add_init_script add_locator_handler clock default_navigation_timeout= default_timeout= emulate_media expose_binding
+      expose_function extra_http_headers= geolocation= grant_permissions offline= on once route route_from_har
+      route_web_socket set_default_navigation_timeout set_default_timeout set_extra_http_headers set_geolocation
+      set_offline set_storage_state set_viewport_size storage_state= viewport_size=
+    ].freeze
 
     Result = Struct.new(:js_errors, :server_errors, :artifacts, keyword_init: true) do
       def failed?(config)
@@ -16,7 +23,7 @@ module Prova
 
         raise server_errors.first if server_errors.any?
 
-        raise js_error_class, "ページで JavaScript エラーが発生しました:\n#{js_errors.join("\n")}"
+        raise js_error_class, "JavaScript errors on the page:\n#{js_errors.join("\n")}"
       end
     end
 
@@ -27,6 +34,7 @@ module Prova
       @timings = Hash.new(0.0)
       @counts = Hash.new(0)
       @page_errors = []
+      @console = []
       @lock = Mutex.new
     end
 
@@ -82,8 +90,10 @@ module Prova
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       start
-      isolate(unit, config.validate_isolation(isolation || config.isolation))
+      @isolation = config.validate_isolation(isolation || config.isolation)
+      isolate(unit)
       @context.tracing.start_chunk(title: name) if tracing?
+      @testing = true
     end
 
     def finish_test(failed:)
@@ -97,8 +107,11 @@ module Prova
       reset_page(result)
       collect_errors(result)
       stop_trace(result, failed: failed) if tracing?
+      measure(:isolate) { replace_context } if @settings_changed && @isolation != :none
       result
     ensure
+      @testing = false
+      @lock.synchronize { @console.clear }
       MountRegistry.clear
     end
 
@@ -122,13 +135,26 @@ module Prova
 
     def reset_page(result)
       measure(:reset) do
-        @page&.evaluate("() => window.__prova__?.reset()")
+        (@context.pages - [@page]).each(&:close)
+        clear_page
         @context.clear_cookies
       end
       # Disconnect callbacks can issue requests before the test transaction rolls back.
       unless @server.wait_for_pending_requests
         result.server_errors << ServerError.new("Timed out waiting for pending requests")
       end
+    end
+
+    def clear_page
+      close_page if @page&.evaluate("() => window.__prova__?.reset()")
+    rescue Playwright::Error
+      # The navigation committed before the reset finished.
+      close_page
+    end
+
+    def close_page
+      @page.close
+      @page = nil
     end
 
     def launch_browser
@@ -146,29 +172,51 @@ module Prova
       @context.add_init_script(script: RUNTIME_JS)
       @context.set_default_timeout(config.action_timeout)
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?
+      @context.on("weberror", ->(event) { record(@page_errors, describe_error(event.error)) })
+      @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
+      watch_settings(@context)
       @page = nil
+      @settings_changed = false
+    end
+
+    def replace_context
+      @context.close
+      open_context
+    end
+
+    def watch_settings(target)
+      mark = -> { @settings_changed = true if @testing }
+      STICKY_METHODS.select { |name| target.respond_to?(name) }.each do |name|
+        target.define_singleton_method(name) do |*args, **options, &block|
+          mark.call
+          super(*args, **options, &block)
+        end
+      end
+    end
+
+    def record(list, entry) = @lock.synchronize { list << entry }
+
+    def describe_error(error)
+      [error.message, *error.stack.to_s.lines(chomp: true).grep(/\A\s+at /).first(5)].join("\n")
     end
 
     def open_page
       page = @context.new_page
-      page.on("pageerror", ->(error) { @lock.synchronize { @page_errors << error.message.to_s } })
+      watch_settings(page)
       page.goto(HARNESS_PATH)
       page
     end
 
-    def isolate(unit, isolation)
+    def isolate(unit)
       changed = unit != @unit
       @unit = unit
       return unless @page
 
-      case isolation
+      case @isolation
       when :context
-        measure(:isolate) do
-          @context.close
-          open_context
-        end
+        measure(:isolate) { replace_context }
       when :test, :file
-        measure(:isolate) { @page.goto(HARNESS_PATH) } if changed || isolation == :test
+        measure(:isolate) { @page.goto(HARNESS_PATH) } if changed || @isolation == :test
       end
     end
 
@@ -200,10 +248,19 @@ module Prova
       dom = File.join(dir, "dom.html")
       @page.screenshot(path: shot)
       File.write(dom, @page.evaluate("() => document.querySelector('#prova-root')?.innerHTML ?? document.documentElement.outerHTML"))
-      [shot, dom]
+      [shot, dom, *save_console(dir)]
     rescue StandardError => e
-      warn "[prova] 失敗時の記録を保存できませんでした: #{e.class}: #{e.message}"
+      warn "[prova] Could not save failure artifacts: #{e.class}: #{e.message}"
       []
+    end
+
+    def save_console(dir)
+      lines = @lock.synchronize { @console.dup }
+      return [] if lines.empty?
+
+      path = File.join(dir, "console.log")
+      File.write(path, "#{lines.join("\n")}\n")
+      [path]
     end
 
     def artifact_dir(name)

@@ -53,9 +53,9 @@ module Prova
     def report(session)
       lines = session.timings.map do |key, seconds|
         count = session.counts[key]
-        format("  %-15s %8.1f ms  (%d 回, 平均 %.1f ms)", key, seconds * 1000, count, seconds * 1000 / count)
+        format("  %-15s %8.1f ms  (%d calls, average %.1f ms)", key, seconds * 1000, count, seconds * 1000 / count)
       end
-      warn "\n[prova] 所要時間\n#{lines.join("\n")}"
+      warn "\n[prova] Timings\n#{lines.join("\n")}"
     end
   end
 end

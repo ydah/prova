@@ -139,6 +139,9 @@ mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 Each test process owns a browser session. Use process-based parallelism.
 Prova clears the mounted DOM, cookies and local and session storage after
 each test. Timers, event listeners and module state can survive page reuse.
+Popups close after each test. If a test changes the viewport, routes, clock,
+emulated media or other page settings, the next test starts in a new browser
+context. Set isolation to `none` to keep those settings.
 
 | `PROVA_ISOLATION` | When the page is reset |
 | --- | --- |
@@ -175,7 +178,8 @@ Prova warns and returns the locator. Playwright assertions retry separately.
 ## Debug failures
 
 Uncaught JavaScript errors fail the test. Server exceptions propagate with
-their Ruby backtraces. Look in `tmp/prova` for `failure.png` and `dom.html`.
+their Ruby backtraces. Look in `tmp/prova` for `failure.png`, `dom.html` and
+`console.log`.
 Set `PROVA_TRACE=retain_on_failure` to keep Playwright traces for failures or
 `PROVA_TRACE=on` for every test. Traces and screenshots may contain test data.
 

@@ -4,6 +4,83 @@ require "rails_helper"
 require "tmpdir"
 
 RSpec.describe Prova::Session do
+  let(:config) { Prova::Configuration.new }
+  let(:session) { described_class.new(config) }
+
+  after { session.stop }
+
+  def run_test(name = "test", unit: "file", failed: false, **options)
+    session.begin_test(name, unit: unit, **options)
+    yield session.page
+    session.finish_test(failed: failed)
+  end
+
+  {
+    "viewport" => [->(page) { page.viewport_size = { width: 300, height: 300 } }, "innerWidth", 1280],
+    "media" => [->(page) { page.emulate_media(colorScheme: "dark") }, "matchMedia('(prefers-color-scheme: dark)').matches", false],
+    "routes" => [->(page) { page.route("**/up", ->(route, _) { route.fulfill(body: "fake") }) },
+                 "fetch('/up').then(response => response.text()).then(text => text === 'fake')", false],
+    "init scripts" => [->(page) { page.context.add_init_script(script: "window.leaked = true") }, "window.leaked", nil],
+    "clock" => [->(page) { page.clock.install(time: Time.at(0)) }, "Date.now() < 1e12", false],
+    "popups" => [->(page) { page.expect_popup { page.evaluate("void window.open('/up')") } }, "window.closed", false]
+  }.each do |name, (change, expression, expected)|
+    it "does not leak #{name} into the next file" do
+      run_test { |page| change.call(page) }
+      run_test(unit: "another file") do |page|
+        expect(page.evaluate(expression)).to eq(expected)
+        expect(page.context.pages.length).to eq(1)
+      end
+    end
+  end
+
+  it "keeps the page when a test leaves browser settings alone" do
+    run_test { |page| page.evaluate("window.kept = true") }
+    run_test { |page| expect(page.evaluate("window.kept")).to be(true) }
+  end
+
+  it "keeps browser settings when isolation is none" do
+    run_test(isolation: :none) { |page| page.viewport_size = { width: 300, height: 300 } }
+    run_test(isolation: :none) { |page| expect(page.evaluate("innerWidth")).to eq(300) }
+  end
+
+  ["location.href = '/up'", "Turbo.visit('/up')"].each do |navigation|
+    it "does not let #{navigation} reach the next test" do
+      8.times do |index|
+        result = run_test do |page|
+          expect(session.mount("<p>#{index}</p>").inner_text).to eq(index.to_s)
+          page.evaluate("void (#{navigation})")
+        end
+        expect(result).to have_attributes(js_errors: [], server_errors: [])
+      end
+    end
+  end
+
+  it "reports JavaScript errors from popups with a stack trace" do
+    result = run_test do |page|
+      popup = page.expect_popup { page.evaluate("void window.open('/up')") }
+      popup.evaluate("() => { setTimeout(function explode() { throw new Error('from popup') }) }")
+      popup.wait_for_timeout(50)
+    end
+    expect(result.js_errors.join).to match(/from popup.*explode/m)
+  end
+
+  it "reports script errors raised by the server" do
+    allow_any_instance_of(TodosController).to receive(:index).and_raise(NotImplementedError, "not yet")
+    result = run_test { |page| page.evaluate("fetch('/todos').then(response => response.status)") }
+    expect(result.server_errors).to match([an_instance_of(NotImplementedError)])
+  end
+
+  it "saves the console of the failing test only" do
+    Dir.mktmpdir do |dir|
+      config.artifacts_dir = dir
+      run_test("passing") { |page| page.evaluate("console.log('earlier')") }
+      result = run_test("failing", failed: true) { |page| page.evaluate("console.warn('look here')") }
+      log = result.artifacts.find { |path| path.end_with?("console.log") }
+      expect(File.read(log)).to include("[warning] look here")
+      expect(File.read(log)).not_to include("earlier")
+    end
+  end
+
   it "retains errors raised during reset and clears them before the next test" do
     Dir.mktmpdir do |dir|
       config = Prova::Configuration.new

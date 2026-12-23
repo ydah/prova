@@ -17,7 +17,7 @@ module Prova
       def call(env)
         @mutex.synchronize { @pending += 1 }
         @app.call(env)
-      rescue StandardError => e
+      rescue StandardError, ScriptError => e
         @mutex.synchronize { @errors << e }
         raise
       ensure
