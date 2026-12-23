@@ -124,6 +124,15 @@ RSpec.describe Prova::Session do
     expect(ActionCable.server.connections).to be_empty
   end
 
+  it "restores the viewport and the screen, and keeps the page except in Firefox" do
+    size = "[innerWidth, innerHeight, outerWidth, outerHeight, screen.width, screen.height]"
+    before = nil
+    first = run_test { |page| before = page.evaluate(size) } && session.page
+    run_test { |page| page.viewport_size = { width: 375, height: 600 } }
+    run_test { |page| expect(page.evaluate(size)).to eq(before) }
+    expect(session.page.equal?(first)).to be(config.browser != :firefox)
+  end
+
   it "starts on the harness after a test that visits another page" do
     run_test { |page| page.goto("/profile") }
     run_test { |page| expect(page.url).to end_with("/__prova__/harness") }

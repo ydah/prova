@@ -12,8 +12,9 @@ module Prova
       add_init_script add_locator_handler clock default_navigation_timeout= default_timeout= emulate_media expose_binding
       expose_function extra_http_headers= geolocation= grant_permissions new_cdp_session offline= on once route
       route_from_har route_web_socket set_default_navigation_timeout set_default_timeout set_extra_http_headers set_geolocation
-      set_offline set_storage_state set_viewport_size storage_state= viewport_size=
+      set_offline set_storage_state storage_state=
     ].freeze
+    VIEWPORT_METHODS = %i[set_viewport_size viewport_size=].freeze
 
     Result = Struct.new(:js_errors, :server_errors, :artifacts, keyword_init: true) do
       def failed?(config)
@@ -167,7 +168,8 @@ module Prova
     def clear_page
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
-      case @page&.evaluate("() => window.__prova__?.reset()")
+      state = @page&.evaluate("() => window.__prova__?.reset()")
+      case state || ("changed" if @resized)
       when "leaving" then close_page
       when "leftovers" then @context_stale = true
       when "changed" then @isolation == :none ? @context_stale = true : reload_page
@@ -183,6 +185,8 @@ module Prova
 
       # Do not render the harness for the user of this test.
       @context.clear_cookies
+      @page.viewport_size = config.viewport if @resized
+      @resized = false
       @page.goto(HARNESS_PATH)
       @server.wait_for_cable
     end
@@ -219,6 +223,7 @@ module Prova
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
       watch_settings(@context)
       @page = nil
+      @resized = false
       # A reset clears the cookies and storage that came with the context.
       @context_stale = config.context_options.key?(:storageState)
     end
@@ -237,14 +242,19 @@ module Prova
       end
     end
 
-    def watch_settings(target, names = STICKY_METHODS)
-      mark = -> { @context_stale = true if @testing }
+    def watch_settings(target, names = STICKY_METHODS, mark: -> { @context_stale = true if @testing })
       names.select { |name| target.respond_to?(name) }.each do |name|
         target.define_singleton_method(name) do |*args, **options, &block|
           mark.call
           super(*args, **options, &block)
         end
       end
+    end
+
+    def mark_resized
+      # Firefox does not restore window.screen, and context options can set a size of their own.
+      restorable = config.browser != :firefox && config.viewport && !config.context_options.keys.intersect?(%i[noViewport screen viewport])
+      restorable ? @resized = true : @context_stale = true
     end
 
     def record(list, entry) = @lock.synchronize { list << entry }
@@ -256,6 +266,7 @@ module Prova
     def open_page
       page = @context.new_page
       watch_settings(page)
+      watch_settings(page, VIEWPORT_METHODS, mark: -> { mark_resized if @testing })
       watch_held_inputs(page)
       page.goto(HARNESS_PATH)
       page

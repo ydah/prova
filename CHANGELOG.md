@@ -8,7 +8,7 @@
 - Point `_url` helpers in mounted components at the test server
 - Wait for Turbo Stream subscriptions after mounting
 - Load Playwright, Puma and ChunkyPNG only for browser tests
-- Keep the browser page after a test that uses Turbo Streams, so that the next test starts sooner
+- Keep the browser page after a test that uses Turbo Streams or changes the viewport, so that the next test starts sooner
 - Start another browser if the previous one exits, instead of failing every remaining test
 - Warn when a Turbo Frame in a mounted component does not load
 - Warn once per run when `window.Stimulus` is missing
