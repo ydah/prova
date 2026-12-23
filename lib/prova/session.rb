@@ -120,6 +120,11 @@ module Prova
       stop_trace(result, failed: failed) if tracing?
       measure(:isolate) { replace_context } if @context_stale && @isolation != :none
       result
+    rescue Playwright::TargetClosedError
+      # Browser#connected? stays true after a remote browser exits.
+      warn "[prova] The browser closed. The next test connects again."
+      stop
+      result
     ensure
       @testing = false
       @lock.synchronize { @console.clear }
@@ -297,6 +302,9 @@ module Prova
       if reason == "window.Stimulus"
         warn "[prova] Cannot check controller connections without window.Stimulus" unless @warned_stimulus
         @warned_stimulus = true
+      elsif reason&.start_with?("frame:")
+        id, src = reason.delete_prefix("frame:").split(" ", 2)
+        warn "[prova] Turbo Frame #{id.inspect} did not load #{src}"
       elsif reason
         warn "[prova] Timed out after #{config.settle_timeout}ms waiting for #{reason}"
       end

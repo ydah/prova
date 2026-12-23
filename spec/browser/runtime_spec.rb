@@ -14,6 +14,12 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { mount '<section data-controller="disclosure"></section>' }.to output(/waiting for turbo-drive/).to_stderr
   end
 
+  it "warns about a Turbo Frame that does not load" do
+    expect { mount '<turbo-frame id="missing" src="/nope"></turbo-frame>' }
+      .to output(%r{Turbo Frame "missing" did not load /nope}).to_stderr
+    expect { mount '<turbo-frame id="todos" src="/todos"></turbo-frame>' }.not_to output.to_stderr
+  end
+
   it "waits for fetch before returning the mounted root" do
     page.route("**/slow", ->(route, _request) { route.fulfill(body: "ready") })
     root = mount <<~HTML

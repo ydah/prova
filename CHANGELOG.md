@@ -6,6 +6,8 @@
 - Point `_url` helpers in mounted components at the test server
 - Wait for Turbo Stream subscriptions after mounting
 - Load Playwright, Puma and ChunkyPNG only for browser tests
+- Start another browser if the previous one exits, instead of failing every remaining test
+- Warn when a Turbo Frame in a mounted component does not load
 - Warn once per run when `window.Stimulus` is missing
 - Save a diff image and count changed pixels when a screenshot differs
 - Accept `max_diff_pixels` and Playwright capture options such as `mask` in screenshot assertions

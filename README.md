@@ -177,7 +177,7 @@ and is empty by default. Timeouts are in milliseconds. After mounting, Prova wai
 Turbo, Turbo Stream subscriptions and Stimulus connections. A broadcast sent
 right after `mount` reaches the component. Expose the Stimulus application as
 `window.Stimulus` to enable the connection check. If the wait times out,
-Prova warns and returns the locator. Playwright assertions retry separately.
+Prova warns and returns the locator. It also warns if a Turbo Frame does not load. Playwright assertions retry separately.
 
 ## Debug failures
 

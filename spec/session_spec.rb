@@ -4,7 +4,19 @@ require "rails_helper"
 require "tmpdir"
 
 RSpec.describe Prova::Session do
-  let(:config) { Prova::Configuration.new }
+  before(:all) do
+    @browser_dir = Dir.mktmpdir
+    config = Prova::Configuration.new.tap { |c| c.artifacts_dir = @browser_dir }
+    @browser_server = Prova::BrowserServer.new(config)
+    @endpoint = @browser_server.start
+  end
+
+  after(:all) do
+    @browser_server.stop
+    FileUtils.rm_rf(@browser_dir)
+  end
+
+  let(:config) { Prova::Configuration.new.tap { |config| config.ws_endpoint = @endpoint } }
   let(:session) { described_class.new(config) }
 
   after { session.stop }
@@ -65,6 +77,37 @@ RSpec.describe Prova::Session do
           ending.call(page)
         end
       end
+    end
+  end
+
+  it "recovers from a crashed page" do
+    skip "chrome://crash needs Chromium" unless config.browser == :chromium
+    session.begin_test("crash", unit: "file")
+    expect { session.page.goto("chrome://crash") }.to raise_error(Playwright::Error)
+    result = session.finish_test(failed: true)
+    expect(result).to have_attributes(js_errors: [], server_errors: [])
+    run_test { expect(session.mount("<p>alive</p>").inner_text).to eq("alive") }
+  end
+
+  it "starts another browser if the previous one exits" do
+    session.begin_test("exit", unit: "file")
+    session.page.context.browser.close
+    expect { session.page.evaluate("1") }.to raise_error(Playwright::Error)
+    expect(session.finish_test(failed: true)).to have_attributes(js_errors: [], server_errors: [])
+    run_test { expect(session.mount("<p>alive</p>").inner_text).to eq("alive") }
+  end
+
+  it "starts its own browser if the shared one stops" do
+    Dir.mktmpdir do |dir|
+      config.ws_endpoint = nil
+      config.artifacts_dir = dir
+      server = Prova::BrowserServer.new(config)
+      server.start
+      session.begin_test("exit", unit: "file")
+      session.mount("<p>shared</p>")
+      server.stop
+      session.finish_test(failed: false)
+      run_test { expect(session.mount("<p>alive</p>").inner_text).to eq("alive") }
     end
   end
 
