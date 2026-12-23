@@ -6,6 +6,16 @@ module Prova
       Screenshot.new(name, caller_locations(1, 1).first.path, timeout, **options)
     end
 
+    # RSpec evaluates the parts of a compound matcher again to build its failure message.
+    # Repeat a failure instead of waiting for the element once more.
+    module RememberFailure
+      def matches?(actual)
+        return false if failure_message && @failed_on.equal?(actual)
+
+        super.tap { |matched| @failed_on = matched ? nil : actual }
+      end
+    end
+
     class Matcher
       attr_reader :failure_message
       alias failure_message_when_negated failure_message

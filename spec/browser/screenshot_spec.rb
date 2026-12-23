@@ -56,6 +56,13 @@ RSpec.describe "Screenshot comparison" do
       expect(compare(changed, max_diff_pixels: 20).first).to be(true)
     end
 
+    it "describes itself and a match that was not expected" do
+      compare("")
+      matcher = Prova::Screenshot.new("box", @file, 5_000)
+      expect(matcher.description).to eq('match screenshot "box"')
+      expect(matcher.failure_message_when_negated).to include("not to match")
+    end
+
     it "reports a size change" do
       compare("")
       expect(compare("width: 30px")).to match([false, /size changed from 20x10 to 30x10/])

@@ -21,14 +21,73 @@ RSpec.describe Prova::Session do
     "routes" => [->(page) { page.route("**/up", ->(route, _) { route.fulfill(body: "fake") }) },
                  "fetch('/up').then(response => response.text()).then(text => text === 'fake')", false],
     "init scripts" => [->(page) { page.context.add_init_script(script: "window.leaked = true") }, "window.leaked", nil],
+    "CDP overrides" => [lambda do |page|
+      cdp = page.context.new_cdp_session(page)
+      cdp.send_message("Emulation.setTimezoneOverride", params: { timezoneId: "Pacific/Kiritimati" })
+    end, "Intl.DateTimeFormat().resolvedOptions().timeZone === 'Pacific/Kiritimati'", false],
     "clock" => [->(page) { page.clock.install(time: Time.at(0)) }, "Date.now() < 1e12", false],
     "popups" => [->(page) { page.expect_popup { page.evaluate("void window.open('/up')") } }, "window.closed", false]
   }.each do |name, (change, expression, expected)|
     it "does not leak #{name} into the next file" do
+      skip "CDP needs Chromium" if name.start_with?("CDP") && config.browser != :chromium
       run_test { |page| change.call(page) }
       run_test(unit: "another file") do |page|
         expect(page.evaluate(expression)).to eq(expected)
         expect(page.context.pages.length).to eq(1)
+      end
+    end
+  end
+
+  it "discards settings kept by isolation none when the next test asks for isolation" do
+    run_test(isolation: :none) { |page| page.viewport_size = { width: 300, height: 300 } }
+    run_test { |page| expect(page.evaluate("innerWidth")).to eq(1280) }
+  end
+
+  it "keeps settings made before the tests, but not those made around one" do
+    session.page.viewport_size = { width: 300, height: 300 }
+    2.times { run_test { |page| expect(page.evaluate("innerWidth")).to eq(300) } }
+    session.track_changes
+    session.page.viewport_size = { width: 400, height: 300 }
+    run_test { |page| expect(page.evaluate("innerWidth")).to eq(400) }
+    run_test { |page| expect(page.evaluate("innerWidth")).to eq(1280) }
+  end
+
+  {
+    "navigates" => ->(page) { page.evaluate("void (location.href = '/up')") },
+    "closes the page" => ->(page) { page.close },
+    "leaves the application" => ->(page) { page.goto("about:blank") }
+  }.each do |name, ending|
+    it "clears storage after a test that #{name}" do
+      3.times do
+        run_test do |page|
+          expect(page.evaluate("localStorage.getItem('key')")).to be_nil
+          page.evaluate("localStorage.setItem('key', 'value')")
+          ending.call(page)
+        end
+      end
+    end
+  end
+
+  it "restores the configured storage state for every test" do
+    cookie = { name: "sid", value: "1", domain: "127.0.0.1", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }
+    config.context_options = { storageState: { cookies: [cookie], origins: [] } }
+    2.times { run_test { |page| expect(page.evaluate("document.cookie")).to eq("sid=1") } }
+  end
+
+  it "does not blame a new file for a late error from the previous one" do
+    run_test { |page| page.evaluate("void setTimeout(() => { throw new Error('late') }, 20)") }
+    sleep 0.1
+    expect(run_test(unit: "another file") { nil }.js_errors).to be_empty
+  end
+
+  it "does not let a pending request navigate the next test" do
+    allow_any_instance_of(TodosController).to receive(:index) { |controller| sleep(0.05) && controller.head(:ok) }
+    3.times do
+      run_test do |page|
+        root = session.mount("<p>ready</p>")
+        page.wait_for_timeout(80)
+        expect(root.inner_text).to eq("ready")
+        page.evaluate("void fetch('/todos').then(() => { location.href = '/up' })")
       end
     end
   end
@@ -82,10 +141,27 @@ RSpec.describe Prova::Session do
     expect(result.js_errors).to all(include("broken_controller")) unless config.browser == :webkit
   end
 
+  it "reports a harness that fails to render once" do
+    allow(Prova.config).to receive(:layout).and_return("missing")
+    result = run_test { |page| page.url }
+    expect(result.server_errors.map(&:message)).to match([/missing/])
+  end
+
   it "reports script errors raised by the server" do
     allow_any_instance_of(TodosController).to receive(:index).and_raise(NotImplementedError, "not yet")
     result = run_test { |page| page.evaluate("fetch('/todos').then(response => response.status)") }
     expect(result.server_errors).to match([an_instance_of(NotImplementedError)])
+  end
+
+  it "saves the console after a failing test closes the page" do
+    Dir.mktmpdir do |dir|
+      config.artifacts_dir = dir
+      result = run_test(failed: true) do |page|
+        page.evaluate("console.log('hint')")
+        page.close
+      end
+      expect(result.artifacts.map { |path| File.basename(path) }).to eq(["console.log"])
+    end
   end
 
   it "saves the console of the failing test only" do

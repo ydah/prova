@@ -6,12 +6,15 @@
 - Accept `max_diff_pixels` and Playwright capture options such as `mask` in screenshot assertions
 - Combine element matchers with `and` and `or` in RSpec
 - Add `context_options` for locale, time zone, color scheme and other browser context settings
+- Render the harness while the browser starts, so that the first mount is ready sooner
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Save the browser console as `console.log` when a test fails
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
+- Clear storage after a test that closes its page or leaves the application
+- Skip failure artifacts for skipped Minitest tests
 - Close popups after each test
 - Stop a navigation started at the end of a test from failing it or the next one
 - Print all messages in English

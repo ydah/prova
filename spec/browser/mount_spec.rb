@@ -28,6 +28,14 @@ RSpec.describe "mount に渡せるもの" do
       .to raise_error(RSpec::Expectations::ExpectationNotMetError, /empty/)
   end
 
+  it "and でつなげたマッチャーは、失敗を評価し直さない" do
+    root = mount "<p>early</p><script>setTimeout(() => { document.querySelector('p').textContent = 'late' }, 400)</script>"
+    allow(Prova.config).to receive(:expect_timeout).and_return(300)
+
+    expect { expect(root).to have_text("late").and be_visible }
+      .to raise_error(RSpec::Expectations::ExpectationNotMetError, /late/)
+  end
+
   it "パーシャルを渡す" do
     todo = Todo.create!(title: "パーシャルの行")
 

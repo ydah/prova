@@ -23,7 +23,7 @@ module Prova
     end
 
     def after_teardown
-      result = Prova.session.finish_test(failed: !passed?)
+      result = Prova.session.finish_test(failed: !passed? && !skipped?)
       result.artifacts.each { |path| puts "[prova] #{path}" }
       result.raise_if_failed!(::Minitest::Assertion)
     ensure

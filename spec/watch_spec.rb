@@ -64,6 +64,22 @@ RSpec.describe Prova::Watch do
     expect(output).to include("first\r\nsecond\r\n")
   end
 
+  it "waits for the running tests after Ctrl-C" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([mini, other])
+    File.write(counter, 'RSpec.describe("counter") { it("is slow") { puts "started"; sleep 1; puts "ended" } }')
+    output = +""
+    script = "Prova::Watch.new.run; puts 'watch returned'"
+    PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", script) do |reader, writer, _pid|
+      output << reader.readpartial(1024) until output.include?("started")
+      writer << "\u0003"
+      loop { output << reader.readpartial(1024) }
+    rescue EOFError, Errno::EIO
+      nil
+    end
+    expect(output).to match(/examples?, .*watch returned\s*\z/m)
+  end
+
   it "reruns only failing examples in separate RSpec and Minitest processes" do
     skip unless Process.respond_to?(:fork)
     File.write(counter, <<~RUBY)

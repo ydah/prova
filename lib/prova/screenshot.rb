@@ -14,12 +14,16 @@ module Prova
     def initialize(name, file, timeout, max_diff_pixels: 0, **capture)
       raise ArgumentError, "Use a screenshot name without path separators" unless /\A[\p{Alnum}_-]+\z/.match?(name)
 
+      @name = name
       filename = "#{File.basename(file, '.rb')}-#{name}-#{Prova.config.browser}-#{Gem::Platform.local.os}.png"
       @path = File.join(File.dirname(file), "__screenshots__", filename)
       @timeout = timeout
       @max_diff_pixels = max_diff_pixels
       @capture = CAPTURE.merge(capture)
     end
+
+    def description = "match screenshot #{@name.inspect}"
+    def failure_message_when_negated = "Expected the screenshot not to match #{@path}"
 
     def matches?(locator)
       image = stable_image(locator)

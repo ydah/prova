@@ -94,10 +94,18 @@ module Prova
             exit! 0
           end
           writer.close
-          result = reader.read
+          result = read_result(reader, pid)
           Process.wait2(pid).last.success? && !result.empty? ? JSON.parse(result) : paths
         end
       end
+    end
+
+    # Ctrl-C reaches both processes. Let the tests finish before the browser stops.
+    def read_result(reader, pid)
+      reader.read
+    rescue Interrupt
+      Process.wait(pid)
+      raise
     end
 
     def run_rspec(paths)

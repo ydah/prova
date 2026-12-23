@@ -138,7 +138,7 @@ mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 
 Each test process owns a browser session. Use process-based parallelism.
 Prova clears the mounted DOM, cookies and local and session storage after
-each test. Timers, event listeners and module state can survive page reuse.
+each test. Timers, event listeners, module state and IndexedDB can survive page reuse.
 Popups close after each test. If a test changes the viewport, routes, clock,
 emulated media or other page settings, the next test starts in a new browser
 context. Set isolation to `none` to keep those settings.

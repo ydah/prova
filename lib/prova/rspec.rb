@@ -2,7 +2,10 @@
 
 require "prova"
 
-[Prova::Matchers::Matcher, Prova::Screenshot].each { |matcher| matcher.include RSpec::Matchers::Composable }
+[Prova::Matchers::Matcher, Prova::Screenshot].each do |matcher|
+  matcher.include RSpec::Matchers::Composable
+  matcher.prepend Prova::Matchers::RememberFailure
+end
 
 RSpec.configure do |config|
   config.define_derived_metadata(file_path: %r{(?:\A|/)spec/browser/}) do |metadata|
@@ -11,6 +14,12 @@ RSpec.configure do |config|
 
   config.include Prova::DSL, type: :browser
   config.include Prova::Matchers, type: :browser
+
+  # The around hooks of the example run inside this one, before begin_test.
+  config.around(:each, type: :browser) do |example|
+    Prova.session.track_changes
+    example.run
+  end
 
   config.prepend_before(:each, type: :browser) do |example|
     file = example.example_group.parent_groups.last.metadata[:file_path]

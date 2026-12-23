@@ -10,6 +10,19 @@ RSpec.describe "Browser isolation" do
     end
   end
 
+  context "with settings changed by an around hook" do
+    around do |example|
+      page.viewport_size = { width: 375, height: 600 }
+      example.run
+    end
+
+    it("applies them to the example") { expect(page.viewport_size).to eq(width: 375, height: 600) }
+  end
+
+  it "does not keep settings from an around hook" do
+    expect(page.viewport_size).to eq(width: 1280, height: 720)
+  end
+
   it "leaves the suite configuration unchanged" do
     expect(Prova.config.isolation).to eq(ENV.fetch("PROVA_ISOLATION", "file").to_sym)
   end

@@ -8,8 +8,8 @@ module Prova
     # Page and context methods whose effects outlive a reload.
     STICKY_METHODS = %i[
       add_init_script add_locator_handler clock default_navigation_timeout= default_timeout= emulate_media expose_binding
-      expose_function extra_http_headers= geolocation= grant_permissions offline= on once route route_from_har
-      route_web_socket set_default_navigation_timeout set_default_timeout set_extra_http_headers set_geolocation
+      expose_function extra_http_headers= geolocation= grant_permissions new_cdp_session offline= on once route
+      route_from_har route_web_socket set_default_navigation_timeout set_default_timeout set_extra_http_headers set_geolocation
       set_offline set_storage_state set_viewport_size storage_state= viewport_size=
     ].freeze
 
@@ -42,7 +42,9 @@ module Prova
       return self if @started
 
       measure(:server_start) { @server = Server.new(Rails.application).start }
+      warm_up = Thread.new { render_harness }
       measure(:browser_launch) { launch_browser }
+      warm_up.join
       measure(:context_open) { open_context }
       @started = true
       self
@@ -87,27 +89,34 @@ module Prova
       )
     end
 
+    # Settings changed from here on are discarded after the test.
+    def track_changes
+      @testing = true
+    end
+
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       start
+      previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
+      replace_context if @context_stale && previous == :none && @isolation != :none
       isolate(unit)
       @context.tracing.start_chunk(title: name) if tracing?
-      @testing = true
+      track_changes
     end
 
     def finish_test(failed:)
       result = Result.new(js_errors: [], server_errors: [], artifacts: [])
       return result unless @started
 
-      @page = nil if @page&.closed?
+      close_page if @page&.closed?
       collect_errors(result)
       result.artifacts.concat(capture_failure(@test_name)) if failed || result.failed?(config)
 
       reset_page(result)
       collect_errors(result)
       stop_trace(result, failed: failed) if tracing?
-      measure(:isolate) { replace_context } if @settings_changed && @isolation != :none
+      measure(:isolate) { replace_context } if @context_stale && @isolation != :none
       result
     ensure
       @testing = false
@@ -146,6 +155,8 @@ module Prova
     end
 
     def clear_page
+      # Storage on another origin is out of reach here.
+      @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
       close_page if @page&.evaluate("() => window.__prova__?.reset()")
     rescue Playwright::Error
       # The navigation committed before the reset finished.
@@ -155,6 +166,14 @@ module Prova
     def close_page
       @page.close
       @page = nil
+      @context_stale = true
+    end
+
+    # Load the layout and its helpers while the browser process starts.
+    def render_harness
+      Rack::MockRequest.new(Rails.application).get("#{@server.base_url}#{HARNESS_PATH}")
+    rescue StandardError, ScriptError
+      # The browser requests the same page next and reports the error.
     end
 
     def launch_browser
@@ -176,7 +195,8 @@ module Prova
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
       watch_settings(@context)
       @page = nil
-      @settings_changed = false
+      # A reset clears the cookies and storage that came with the context.
+      @context_stale = config.context_options.key?(:storageState)
     end
 
     def replace_context
@@ -185,7 +205,7 @@ module Prova
     end
 
     def watch_settings(target)
-      mark = -> { @settings_changed = true if @testing }
+      mark = -> { @context_stale = true if @testing }
       STICKY_METHODS.select { |name| target.respond_to?(name) }.each do |name|
         target.define_singleton_method(name) do |*args, **options, &block|
           mark.call
@@ -212,6 +232,7 @@ module Prova
       @unit = unit
       return unless @page
 
+      @lock.synchronize { @page_errors.clear } if changed || %i[test context].include?(@isolation)
       case @isolation
       when :context
         measure(:isolate) { replace_context }
@@ -240,24 +261,26 @@ module Prova
     end
 
     def capture_failure(name)
-      return [] unless @page
-
       dir = artifact_dir(name)
+      artifacts = save_console(dir)
+      return artifacts unless @page
+
       FileUtils.mkdir_p(dir)
       shot = File.join(dir, "failure.png")
       dom = File.join(dir, "dom.html")
       @page.screenshot(path: shot)
       File.write(dom, @page.evaluate("() => document.querySelector('#prova-root')?.innerHTML ?? document.documentElement.outerHTML"))
-      [shot, dom, *save_console(dir)]
+      [shot, dom, *artifacts]
     rescue StandardError => e
       warn "[prova] Could not save failure artifacts: #{e.class}: #{e.message}"
-      []
+      artifacts || []
     end
 
     def save_console(dir)
       lines = @lock.synchronize { @console.dup }
       return [] if lines.empty?
 
+      FileUtils.mkdir_p(dir)
       path = File.join(dir, "console.log")
       File.write(path, "#{lines.join("\n")}\n")
       [path]
