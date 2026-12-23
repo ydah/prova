@@ -38,6 +38,10 @@ RSpec.describe Prova::Session do
       cdp.send_message("Emulation.setTimezoneOverride", params: { timezoneId: "Pacific/Kiritimati" })
     end, "Intl.DateTimeFormat().resolvedOptions().timeZone === 'Pacific/Kiritimati'", false],
     "clock" => [->(page) { page.clock.install(time: Time.at(0)) }, "Date.now() < 1e12", false],
+    "IndexedDB" => [->(page) { page.evaluate(<<~JS) }, "indexedDB.databases().then(list => list.length)", 0],
+      new Promise(resolve => { indexedDB.open("db").onsuccess = () => resolve() })
+    JS
+    "cached responses" => [->(page) { page.evaluate("caches.open('v1').then(() => null)") }, "caches.has('v1')", false],
     "popups" => [->(page) { page.expect_popup { page.evaluate("void window.open('/up')") } }, "window.closed", false]
   }.each do |name, (change, expression, expected)|
     it "does not leak #{name} into the next file" do
@@ -141,6 +145,22 @@ RSpec.describe Prova::Session do
       expect(page.evaluate("[navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone, " \
                            "matchMedia('(prefers-color-scheme: dark)').matches]")).to match([start_with("ja"), "Asia/Tokyo", true])
     end
+  end
+
+  { "a key" => ->(page) { page.keyboard.down("Shift") }, "a mouse button" => ->(page) { page.mouse.down } }.each do |name, hold|
+    it "releases #{name} that a test holds down" do
+      run_test { |page| hold.call(page) }
+      run_test(unit: "another file") do |page|
+        root = session.mount('<button onpointermove="this.textContent = [event.shiftKey, event.buttons]">x</button>')
+        root.get_by_role("button").hover
+        expect(root.get_by_role("button").inner_text).to eq("false,0")
+      end
+    end
+  end
+
+  it "keeps the page for a test that only types" do
+    run_test { |page| page.evaluate("window.kept = true") && page.keyboard.press("Shift") }
+    run_test { |page| expect(page.evaluate("window.kept")).to be(true) }
   end
 
   it "keeps the page when a test leaves browser settings alone" do

@@ -22,6 +22,7 @@
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
 - Skip failure artifacts for skipped Minitest tests
+- Release held keys and mouse buttons, and clear IndexedDB, caches and service workers after each test
 - Close popups after each test
 - Stop a navigation started at the end of a test from failing it or the next one
 - Print all messages in English

@@ -164,7 +164,10 @@ module Prova
     def clear_page
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
-      close_page if @page&.evaluate("() => window.__prova__?.reset()")
+      case @page&.evaluate("() => window.__prova__?.reset()")
+      when "leaving" then close_page
+      when "stored" then @context_stale = true
+      end
     rescue Playwright::Error
       # The navigation committed before the reset finished.
       close_page
@@ -211,9 +214,17 @@ module Prova
       open_context
     end
 
-    def watch_settings(target)
+    # keyboard and mouse return a new object for every call.
+    def watch_held_inputs(page)
+      watch = ->(input) { watch_settings(input, %i[down]) }
+      %i[keyboard mouse].each do |name|
+        page.define_singleton_method(name) { super().tap(&watch) }
+      end
+    end
+
+    def watch_settings(target, names = STICKY_METHODS)
       mark = -> { @context_stale = true if @testing }
-      STICKY_METHODS.select { |name| target.respond_to?(name) }.each do |name|
+      names.select { |name| target.respond_to?(name) }.each do |name|
         target.define_singleton_method(name) do |*args, **options, &block|
           mark.call
           super(*args, **options, &block)
@@ -230,6 +241,7 @@ module Prova
     def open_page
       page = @context.new_page
       watch_settings(page)
+      watch_held_inputs(page)
       page.goto(HARNESS_PATH)
       page
     end
