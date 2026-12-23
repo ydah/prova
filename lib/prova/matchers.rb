@@ -2,8 +2,8 @@
 
 module Prova
   module Matchers
-    def match_screenshot(name)
-      Screenshot.new(name, caller_locations(1, 1).first.path, Prova.config.expect_timeout)
+    def match_screenshot(name, timeout: Prova.config.expect_timeout, **options)
+      Screenshot.new(name, caller_locations(1, 1).first.path, timeout, **options)
     end
 
     class Matcher

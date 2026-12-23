@@ -1,17 +1,24 @@
 # frozen_string_literal: true
 
 require "active_support/core_ext/file/atomic"
+require "chunky_png"
 
 module Prova
   class Screenshot
+    CAPTURE = { animations: "disabled", caret: "hide", scale: "css" }.freeze
+    CHANGED = ChunkyPNG::Color.rgb(255, 0, 0)
+
     attr_reader :failure_message
 
-    def initialize(name, file, timeout)
+    # Other options, such as mask and style, go to Playwright's screenshot method.
+    def initialize(name, file, timeout, max_diff_pixels: 0, **capture)
       raise ArgumentError, "Use a screenshot name without path separators" unless /\A[\p{Alnum}_-]+\z/.match?(name)
 
       filename = "#{File.basename(file, '.rb')}-#{name}-#{Prova.config.browser}-#{Gem::Platform.local.os}.png"
       @path = File.join(File.dirname(file), "__screenshots__", filename)
       @timeout = timeout
+      @max_diff_pixels = max_diff_pixels
+      @capture = CAPTURE.merge(capture)
     end
 
     def matches?(locator)
@@ -32,17 +39,39 @@ module Prova
       baseline = File.binread(@path)
       return true if image == baseline
 
-      require "chunky_png"
-      return true if ChunkyPNG::Image.from_blob(image) == ChunkyPNG::Image.from_blob(baseline)
+      difference, diff = compare(ChunkyPNG::Image.from_blob(baseline), ChunkyPNG::Image.from_blob(image))
+      return true unless difference
 
       actual = File.join(Prova.config.artifacts_dir, File.basename(@path))
       FileUtils.mkdir_p(File.dirname(actual))
       File.binwrite(actual, image)
-      @failure_message = "Screenshot differs from #{@path}. Actual image saved to #{actual}"
+      @failure_message = "Screenshot differs from #{@path} (#{difference}). Actual image saved to #{actual}"
+      if diff
+        diff_path = actual.delete_suffix(".png") + "-diff.png"
+        diff.save(diff_path)
+        @failure_message += ". Changed pixels are red in #{diff_path}"
+      end
       false
     end
 
     private
+
+    # Returns a description of the difference and an image that marks it, or nil if the images match.
+    def compare(baseline, image)
+      sizes = [baseline, image].map { |png| "#{png.width}x#{png.height}" }
+      return ["size changed from #{sizes.join(' to ')}"] if sizes.uniq.length > 1
+
+      changed = 0
+      pixels = baseline.pixels.zip(image.pixels).map do |before, after|
+        next ChunkyPNG::Color.fade(before, 64) if before == after
+
+        changed += 1
+        CHANGED
+      end
+      return if changed <= @max_diff_pixels
+
+      ["#{changed} pixels changed", ChunkyPNG::Image.new(baseline.width, baseline.height, pixels)]
+    end
 
     def stable_image(locator)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) + @timeout
@@ -51,7 +80,7 @@ module Prova
         remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)
         return if remaining <= 0
 
-        current = locator.screenshot(animations: "disabled", caret: "hide", scale: "css", timeout: remaining)
+        current = locator.screenshot(**@capture, timeout: remaining)
         return current if previous == current
 
         previous = current

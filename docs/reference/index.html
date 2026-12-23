@@ -190,6 +190,7 @@ browser test.</p>
 <pre><code class="language-ruby">Prova.configure do |config|
   config.browser = :chromium
   config.viewport = { width: 1280, height: 720 }
+  config.context_options = { locale: &quot;ja-JP&quot;, colorScheme: &quot;dark&quot; }
   config.layout = &quot;application&quot;
   config.parent_controller = &quot;ActionController::Base&quot;
   config.render_controller = &quot;ApplicationController&quot;
@@ -201,7 +202,8 @@ browser test.</p>
   config.artifacts_dir = &quot;tmp/prova&quot;
 end
 </code></pre>
-<p>Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
+<p><code>context_options</code> takes any other option of Playwright's <code>new_context</code> method
+and is empty by default. Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
 Turbo and Stimulus connections. Expose the Stimulus application as
 <code>window.Stimulus</code> to enable the connection check. If the wait times out,
 Prova warns and returns the locator. Playwright assertions retry separately.</p>
@@ -232,7 +234,13 @@ expect_element(button).to_match_screenshot(&quot;save&quot;)   # Minitest
 The first run writes a PNG under <code>__screenshots__</code> beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set <code>PROVA_UPDATE_SCREENSHOTS=1</code> for a targeted
-run to replace it. A mismatch saves the actual image under <code>tmp/prova</code>.</p>
+run to replace it. A mismatch saves the actual image and a <code>-diff.png</code> with
+the changed pixels in red under <code>tmp/prova</code>.</p>
+<p>Allow small rendering differences with <code>max_diff_pixels</code>. Other options, such
+as <code>mask</code> and <code>style</code>, go to Playwright's screenshot method.</p>
+<pre><code class="language-ruby">expect(button).to match_screenshot(&quot;save&quot;, max_diff_pixels: 20)
+expect(card).to match_screenshot(&quot;card&quot;, mask: [card.locator(&quot;time&quot;)])
+</code></pre>
 <h2 id="watch">Rerun tests on save</h2>
 <p>Run <code>bin/prova watch</code> in your application directory on a system with
 <code>fork</code>. It preloads Rails in the test environment and runs each suite in a

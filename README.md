@@ -158,6 +158,7 @@ browser test.
 Prova.configure do |config|
   config.browser = :chromium
   config.viewport = { width: 1280, height: 720 }
+  config.context_options = { locale: "ja-JP", colorScheme: "dark" }
   config.layout = "application"
   config.parent_controller = "ActionController::Base"
   config.render_controller = "ApplicationController"
@@ -170,7 +171,8 @@ Prova.configure do |config|
 end
 ```
 
-Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
+`context_options` takes any other option of Playwright's `new_context` method
+and is empty by default. Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
 Turbo and Stimulus connections. Expose the Stimulus application as
 `window.Stimulus` to enable the connection check. If the wait times out,
 Prova warns and returns the locator. Playwright assertions retry separately.
@@ -204,7 +206,16 @@ Use a unique name per test file. Prova waits for two identical captures.
 The first run writes a PNG under `__screenshots__` beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set `PROVA_UPDATE_SCREENSHOTS=1` for a targeted
-run to replace it. A mismatch saves the actual image under `tmp/prova`.
+run to replace it. A mismatch saves the actual image and a `-diff.png` with
+the changed pixels in red under `tmp/prova`.
+
+Allow small rendering differences with `max_diff_pixels`. Other options, such
+as `mask` and `style`, go to Playwright's screenshot method.
+
+```ruby
+expect(button).to match_screenshot("save", max_diff_pixels: 20)
+expect(card).to match_screenshot("card", mask: [card.locator("time")])
+```
 
 ## Rerun tests on save
 

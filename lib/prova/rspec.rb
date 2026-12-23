@@ -2,6 +2,8 @@
 
 require "prova"
 
+[Prova::Matchers::Matcher, Prova::Screenshot].each { |matcher| matcher.include RSpec::Matchers::Composable }
+
 RSpec.configure do |config|
   config.define_derived_metadata(file_path: %r{(?:\A|/)spec/browser/}) do |metadata|
     metadata[:type] ||= :browser

@@ -47,8 +47,8 @@ module Prova
       @test_case = test_case
     end
 
-    def to_match_screenshot(name)
-      screenshot = Screenshot.new(name, caller_locations(1, 1).first.path, @timeout)
+    def to_match_screenshot(name, **options)
+      screenshot = Screenshot.new(name, caller_locations(1, 1).first.path, @timeout, **options)
       @test_case.assert screenshot.matches?(@target), screenshot.failure_message
     end
 

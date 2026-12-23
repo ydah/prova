@@ -9,7 +9,7 @@ module Prova
     attr_accessor :headless, :channel, :executable_path, :playwright_cli,
                   :ws_endpoint, :viewport, :layout, :parent_controller, :render_controller,
                   :expect_timeout, :action_timeout, :settle_timeout, :fail_on_js_errors,
-                  :artifacts_dir, :launch_args
+                  :artifacts_dir, :launch_args, :context_options
     attr_reader :isolation, :browser, :trace
 
     def initialize
@@ -31,6 +31,7 @@ module Prova
       @artifacts_dir = "tmp/prova"
       self.trace = ENV.fetch("PROVA_TRACE", "off")
       @launch_args = []
+      @context_options = {}
     end
 
     def browser=(value)

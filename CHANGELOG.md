@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Save a diff image and count changed pixels when a screenshot differs
+- Accept `max_diff_pixels` and Playwright capture options such as `mask` in screenshot assertions
+- Combine element matchers with `and` and `or` in RSpec
+- Add `context_options` for locale, time zone, color scheme and other browser context settings
+- Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Save the browser console as `console.log` when a test fails
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups

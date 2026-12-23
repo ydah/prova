@@ -20,6 +20,14 @@ RSpec.describe "mount に渡せるもの" do
     expect(root.get_by_role("status", name: "在庫")).to have_text("3")
   end
 
+  it "マッチャーを and でつなげる" do
+    root = mount CounterComponent.new(start: 1)
+
+    expect(root.get_by_role("status")).to have_text("1").and be_visible
+    expect { expect(root.get_by_role("status")).to have_text("1").and be_empty }
+      .to raise_error(RSpec::Expectations::ExpectationNotMetError, /empty/)
+  end
+
   it "パーシャルを渡す" do
     todo = Todo.create!(title: "パーシャルの行")
 

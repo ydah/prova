@@ -33,6 +33,14 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "opens the context with the configured options" do
+    config.context_options = { locale: "ja-JP", timezoneId: "Asia/Tokyo", colorScheme: "dark" }
+    run_test do |page|
+      expect(page.evaluate("[navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone, " \
+                           "matchMedia('(prefers-color-scheme: dark)').matches]")).to match([start_with("ja"), "Asia/Tokyo", true])
+    end
+  end
+
   it "keeps the page when a test leaves browser settings alone" do
     run_test { |page| page.evaluate("window.kept = true") }
     run_test { |page| expect(page.evaluate("window.kept")).to be(true) }

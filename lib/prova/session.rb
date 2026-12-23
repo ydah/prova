@@ -168,7 +168,7 @@ module Prova
     end
 
     def open_context
-      @context = @browser.new_context(baseURL: @server.base_url, viewport: config.viewport)
+      @context = @browser.new_context(baseURL: @server.base_url, viewport: config.viewport, **config.context_options)
       @context.add_init_script(script: RUNTIME_JS)
       @context.set_default_timeout(config.action_timeout)
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?

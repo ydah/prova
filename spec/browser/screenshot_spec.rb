@@ -25,4 +25,45 @@ RSpec.describe "Screenshot comparison" do
   ensure
     ENV["PROVA_UPDATE_SCREENSHOTS"] = original
   end
+
+  describe "with a baseline" do
+    around do |example|
+      Dir.mktmpdir do |dir|
+        @file = File.join(dir, "box_spec.rb")
+        original = Prova.config.artifacts_dir
+        Prova.config.artifacts_dir = dir
+        example.run
+      ensure
+        Prova.config.artifacts_dir = original
+      end
+    end
+
+    def compare(style, **options)
+      box = mount(%(<div id="box" style="width: 20px; height: 10px; background: #fff; #{style}"><i></i></div>)).locator("#box")
+      screenshot = Prova::Screenshot.new("box", @file, 5_000, **options)
+      [screenshot.matches?(box), screenshot.failure_message]
+    end
+
+    it "marks changed pixels and accepts up to max_diff_pixels" do
+      compare("")
+      changed = "border-left: 2px solid #000; box-sizing: border-box"
+      matched, message = compare(changed)
+      expect(matched).to be(false)
+      expect(message).to include("20 pixels changed")
+      diff = ChunkyPNG::Image.from_file(message[/red in (.+)/, 1])
+      expect(diff.pixels.count(Prova::Screenshot::CHANGED)).to eq(20)
+      expect(compare(changed, max_diff_pixels: 19).first).to be(false)
+      expect(compare(changed, max_diff_pixels: 20).first).to be(true)
+    end
+
+    it "reports a size change" do
+      compare("")
+      expect(compare("width: 30px")).to match([false, /size changed from 20x10 to 30x10/])
+    end
+
+    it "passes capture options to Playwright" do
+      compare("", style: "#box { background: #00f !important }")
+      expect(compare("background: #f00", style: "#box { background: #00f !important }").first).to be(true)
+    end
+  end
 end
