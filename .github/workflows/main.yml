@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }} / ${{ matrix.browser }}
     strategy:
       fail-fast: false
