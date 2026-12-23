@@ -44,7 +44,12 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps "$PROVA_BROWSER"
+      - run: npx playwright install "$PROVA_BROWSER"
+      # A slow Ubuntu mirror can take more than ten minutes. Skip it and use the next one then.
+      - name: Install system packages
+        run: |
+          install_deps() { sudo env "PATH=$PATH" timeout "$1" npx playwright install-deps "$PROVA_BROWSER"; }
+          install_deps 180 || { sudo sed -i 1d /etc/apt/apt-mirrors.txt && install_deps 600; }
       - run: bundle exec rake
       - uses: actions/upload-artifact@v4
         if: failure()
