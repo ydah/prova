@@ -4,7 +4,7 @@
 
 - Support Devise and Warden: `sign_in` and `login_as` work, and components can call `current_user`
 - Add `cookies`, so that `sign_in_as` from the Rails authentication generator works in browser tests
-- Add `be_accessible` and `to_be_accessible` to check components with axe-core
+- Add `be_accessible` and `to_be_accessible` to check components or the whole page with axe-core
 - Point `_url` helpers in mounted components at the test server
 - Wait for Turbo Stream subscriptions after mounting
 - Load Playwright, Puma and ChunkyPNG only for browser tests

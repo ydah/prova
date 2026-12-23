@@ -154,6 +154,23 @@ class AccountMenuTest < Prova::TestCase
 end
 ```
 
+Rails does not generate this helper for RSpec. Add it to `spec/rails_helper.rb`.
+
+```ruby
+module SignInHelper
+  def sign_in_as(user)
+    Current.session = user.sessions.create!
+    jar = ActionDispatch::TestRequest.create.cookie_jar
+    jar.signed[:session_id] = Current.session.id
+    cookies[:session_id] = jar[:session_id]
+  end
+end
+
+RSpec.configure do |config|
+  config.include SignInHelper, type: :browser
+end
+```
+
 With Devise, include its integration helpers and call `sign_in user` before
 `mount`. Components can call `current_user` and `user_signed_in?`, also for
 guests. In Minitest, include the module in the test class.
@@ -234,7 +251,8 @@ to override the default driver at `./node_modules/.bin/playwright`.
 ## Check accessibility
 
 Install [axe-core](https://github.com/dequelabs/axe-core) with
-`npm install --save-dev axe-core`, then check an element and its descendants. The check does not look inside iframes.
+`npm install --save-dev axe-core`, then check an element and its descendants. Pass `page`
+to check the whole page. The check does not look inside iframes.
 
 ```ruby
 expect(root).to be_accessible                            # RSpec
@@ -297,7 +315,7 @@ PROVA_BROWSER=webkit bundle exec rake
 ```
 
 The test suite boots a Rails app in `spec/dummy` with in-memory SQLite.
-It also runs four deliberately failing examples in a subprocess to check
+It also runs five deliberately failing examples in a subprocess to check
 the messages and artifacts. Prova calls the Ruby client's internal
 `_assertions` API. Check both assertion adapters when upgrading Playwright.
 

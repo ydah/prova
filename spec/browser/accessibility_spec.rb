@@ -19,6 +19,11 @@ RSpec.describe "Accessibility checks" do
     expect(root).to be_accessible(tags: ["wcag2aaa"])
   end
 
+  it "checks the whole page", isolation: :test do
+    mount("<button></button>")
+    expect { expect(page).to be_accessible }.to raise_error(RSpec::Expectations::ExpectationNotMetError, /button-name/)
+  end
+
   it "finishes while the test holds the clock" do
     page.clock.install
     page.clock.pause_at(Time.now + 60)

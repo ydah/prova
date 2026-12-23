@@ -17,7 +17,8 @@ module Prova
       @options[:runOnly] = tags if tags
     end
 
-    def matches?(locator)
+    def matches?(target)
+      locator = target.is_a?(Playwright::Page) ? target.locator(":root") : target
       locator.evaluate(LOAD, arg: source) unless locator.evaluate(LOADED)
       violations = locator.evaluate(RUN, arg: @options)
       @failure_message = "Expected no accessibility violations, found #{violations.length}:\n#{violations.map { |v| describe(v) }.join("\n")}"
