@@ -4,6 +4,8 @@ module Prova
   module DSL
     def page = Prova.session.page
 
+    def cookies = Cookies.new(page.context, prova_renderer.request, Prova.session.server.base_url)
+
     def pause
       page.pause unless Prova.config.headless
     end

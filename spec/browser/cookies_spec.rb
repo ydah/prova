@@ -1,0 +1,42 @@
+require "rails_helper"
+
+RSpec.describe "Cookies" do
+  # The helper from bin/rails generate authentication sets a signed cookie this way.
+  def sign_in_as(name)
+    ActionDispatch::TestRequest.create.cookie_jar.tap do |jar|
+      jar.signed[:name] = name
+      cookies["name"] = jar[:name]
+    end
+  end
+
+  let(:profile) { { inline: '<p><%= cookies.signed[:name] %></p><%= turbo_frame_tag "profile", src: profile_path %>' } }
+
+  it "sends a signed cookie while rendering and from the browser" do
+    sign_in_as("Alice & Bob/日本")
+    root = mount(**profile)
+    expect(root.locator("p")).to have_text("Alice & Bob/日本")
+    expect(root.locator("turbo-frame")).to have_text("Alice & Bob/日本")
+  end
+
+  %w[Alice Bob].each do |name|
+    it "connects Action Cable as #{name}" do
+      sign_in_as(name)
+      root = mount(inline: '<p id="greeting"></p><%= turbo_stream_from "greeting", channel: GreetingChannel %>')
+      expect(root.locator("p")).to have_text("Hello #{name}")
+    end
+  end
+
+  it "starts each test without cookies" do
+    expect(cookies["name"]).to be_nil
+    expect { mount(**profile) }.to output(/"profile" did not load/).to_stderr
+  end
+
+  it "reads and deletes cookies" do
+    cookies[:theme] = "dark mode"
+    page.evaluate("document.cookie = 'from_page=a%20b'")
+    expect([cookies[:theme], cookies["from_page"]]).to eq(["dark mode", "a b"])
+    cookies.delete(:theme)
+    expect(cookies[:theme]).to be_nil
+    expect(mount(inline: "<%= cookies[:theme].inspect %>")).to have_text("nil")
+  end
+end

@@ -10,6 +10,8 @@ module Prova
     def vc_test_controller_class = @controller_class
     def vc_test_request = @vc_test_request ||= super.tap { |request| request.host = @host }
 
+    def request = vc_test_request
+
     private
 
     def view_context = vc_test_controller.view_context

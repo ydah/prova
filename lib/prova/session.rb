@@ -166,7 +166,7 @@ module Prova
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
       case @page&.evaluate("() => window.__prova__?.reset()")
       when "leaving" then close_page
-      when "stored" then @context_stale = true
+      when "leftovers" then @context_stale = true
       end
     rescue Playwright::Error
       # The navigation committed before the reset finished.

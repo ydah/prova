@@ -124,7 +124,7 @@ render_turbo_stream '<turbo-stream action="remove" target="todo_1"></turbo-strea
 Prova serves the harness at `/__prova__/harness` only in the Rails test
 environment. Rendering uses a test request whose host is Prova's server, so links and
 frames built with `_url` helpers load in the browser. Use a system test for sign-in
-flows or navigation across pages.
+forms or navigation across pages.
 
 With ViewComponent, use `with_request_url`, `with_controller_class` or
 `with_variant` around a mount. Prova keeps ViewComponent's test helpers on a
@@ -135,6 +135,27 @@ with_request_url("/todos?x=1") { mount CounterComponent.new }
 mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 ```
 
+## Sign in
+
+`cookies` works as in a Rails integration test. It sets cookies in the browser
+and in the request that renders the component. Turbo Frames and Action Cable
+connections receive them too. The `sign_in_as` helper from
+`bin/rails generate authentication` works without changes.
+
+```ruby
+class AccountMenuTest < Prova::TestCase
+  include SessionTestHelper
+
+  test "shows the signed-in user" do
+    sign_in_as users(:one)
+    root = mount AccountMenuComponent.new
+    expect_element(root).to_contain_text("one@example.com")
+  end
+end
+```
+
+Prova clears cookies after each test.
+
 ## Isolation and configuration
 
 Each test process owns a browser session. Use process-based parallelism.
@@ -142,7 +163,7 @@ Prova clears the mounted DOM, cookies and local and session storage after
 each test. Timers, event listeners and module state can survive page reuse.
 Popups close after each test. If a test changes the viewport, routes, clock,
 emulated media or other page settings, holds down a key, or stores data in
-IndexedDB or a cache, the next test starts in a new browser context. Set
+IndexedDB or a cache, or leaves a WebSocket open, the next test starts in a new browser context. Set
 isolation to `none` to keep them.
 
 | `PROVA_ISOLATION` | When the page is reset |

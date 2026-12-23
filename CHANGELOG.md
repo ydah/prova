@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `cookies`, so that `sign_in_as` from the Rails authentication generator works in browser tests
 - Add `be_accessible` and `to_be_accessible` to check components with axe-core
 - Point `_url` helpers in mounted components at the test server
 - Wait for Turbo Stream subscriptions after mounting
@@ -22,7 +23,7 @@
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
 - Skip failure artifacts for skipped Minitest tests
-- Release held keys and mouse buttons, and clear IndexedDB, caches and service workers after each test
+- Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test
 - Close popups after each test
 - Stop a navigation started at the end of a test from failing it or the next one
 - Print all messages in English

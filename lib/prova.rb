@@ -14,6 +14,7 @@ module Prova
   # Bundler requires Prova for every test run. Load Playwright and Puma only for browser tests.
   autoload :Accessibility, "prova/accessibility"
   autoload :BrowserServer, "prova/browser_server"
+  autoload :Cookies, "prova/cookies"
   autoload :Matchers, "prova/matchers"
   autoload :Renderer, "prova/renderer"
   autoload :Screenshot, "prova/screenshot"
