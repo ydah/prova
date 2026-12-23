@@ -5,20 +5,19 @@ module Prova
   module WardenSession
     PATH = "/__prova__/session"
 
-    # Sends a request with the browser's cookies through the middleware, where Warden restores the user
-    # and login_as takes effect. Keeps the resulting user and cookies for the component and the browser.
-    def self.load(context, request, url)
+    # Sends a request through the middleware, where Warden restores the user and login_as takes effect.
+    # Returns the resulting user session for the component and gives the resulting cookies to the browser.
+    def self.load(cookies)
       Rails.application.reload_routes_unless_loaded
-      cookies = context.cookies.map { |cookie| "#{cookie['name']}=#{cookie['value']}" }.join("; ")
-      env = Rack::MockRequest.env_for("#{url}#{PATH}", "HTTP_COOKIE" => cookies)
+      env = Rack::MockRequest.env_for("#{cookies.url}#{PATH}", "HTTP_COOKIE" => cookies.to_header)
       # The Rails executor resets Current attributes on its own thread.
       _status, headers, = Thread.new { Rails.application.call(env) }.value
 
-      request.env["warden"] = env["warden"]
-      Array(headers["set-cookie"]).flat_map(&:lines).each do |line|
-        name, value = line[/\A[^;]+/].strip.split("=", 2)
-        Cookies.replace(context, name: name, value: value, url: url, httpOnly: line.match?(/;\s*httponly/i))
-      end
+      cookies.store(headers["set-cookie"])
+      env["warden"]
     end
+
+    # Whether login_as or logout waits for the next request.
+    def self.pending? = ::Warden.respond_to?(:_on_next_request) && ::Warden._on_next_request.any?
   end
 end

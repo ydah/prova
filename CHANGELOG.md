@@ -20,12 +20,16 @@
 - Save the browser console as `console.log` when a test fails
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
+- Report errors raised in Action Cable channels
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
 - Skip failure artifacts for skipped Minitest tests
 - Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test
 - Close popups after each test
+- Discard changes to `<html>`, `<body>` and elements outside `#prova-root` after each test
+- Mount again after a test that replaces the document or visits another page
+- Wait for Action Cable channels to unsubscribe before a test ends
 - Stop a navigation started at the end of a test from failing it or the next one
 - Print all messages in English
 

@@ -4,14 +4,14 @@ module Prova
   module DSL
     def page = Prova.session.page
 
-    def cookies = Cookies.new(page.context, prova_renderer.request, Prova.session.server.base_url)
+    def cookies = Cookies.new(page.context, Prova.session.server.base_url)
 
     def pause
       page.pause unless Prova.config.headless
     end
 
     def mount(renderable = nil, navigate: false, layout: nil, **options, &block)
-      prova_load_warden
+      prova_load_browser_state
       html = prova_renderer.render(renderable, **options, &block)
       Prova.session.mount(html, navigate: navigate, layout: layout)
     end
@@ -23,7 +23,7 @@ module Prova
     end
 
     def mount_preview(name, from:, params: {})
-      prova_load_warden
+      prova_load_browser_state
       prova_renderer.render_preview(name, from: from, params: params)
       Prova.session.mount(prova_renderer.rendered_content)
     end
@@ -34,10 +34,20 @@ module Prova
 
     private
 
-    def prova_load_warden
-      return unless defined?(::Warden::Manager)
-
-      WardenSession.load(page.context, prova_renderer.request, Prova.session.server.base_url)
+    # Render with the user and cookies that the browser has now. Most components need neither,
+    # so read them on first use.
+    def prova_load_browser_state
+      jar = cookies
+      env = prova_renderer.request.env
+      ["warden", "HTTP_COOKIE", "action_dispatch.cookies"].each { |key| env.delete(key) }
+      env.default_proc = proc do |hash, key|
+        case key
+        when "warden" then hash[key] = WardenSession.load(jar) if defined?(::Warden::Manager)
+        when "HTTP_COOKIE" then hash[key] = jar.to_header
+        end
+      end
+      # Sign in before the page loads several Turbo Frames at once.
+      env["warden"] if defined?(::Warden::Manager) && WardenSession.pending?
     end
 
     def prova_renderer

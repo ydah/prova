@@ -26,6 +26,29 @@ RSpec.describe "Cookies" do
     end
   end
 
+  it "returns at once if Action Cable rejects the subscription" do
+    sign_in_as("rejected")
+    expect { mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>') }.not_to output.to_stderr
+  end
+
+  it "reports errors raised in an Action Cable channel" do
+    sign_in_as("boom")
+    expect { mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>') }.to output(/stream/).to_stderr
+    expect(Prova.session.server.take_errors.map(&:message)).to eq(["boom from channel"])
+  end
+
+  it "leaves out cookies of other sites" do
+    page.context.add_cookies([{ name: "other", value: "1", url: "https://example.com" }])
+    expect(cookies[:other]).to be_nil
+    expect(mount(inline: "<%= cookies[:other].inspect %>")).to have_text("nil")
+  end
+
+  it "reads cookies that the page changed while rendering the next component" do
+    cookies["first"] = "1"
+    page.evaluate("document.cookie = 'first=; max-age=0; path=/'; document.cookie = 'second=2; path=/'")
+    expect(mount(inline: "<%= [cookies[:first], request.cookies['second']].inspect %>")).to have_text('[nil, "2"]')
+  end
+
   it "starts each test without cookies" do
     expect(cookies["name"]).to be_nil
     expect { mount(**profile) }.to output(/"profile" did not load/).to_stderr

@@ -19,6 +19,13 @@ RSpec.describe "Accessibility checks" do
     expect(root).to be_accessible(tags: ["wcag2aaa"])
   end
 
+  it "finishes while the test holds the clock" do
+    page.clock.install
+    page.clock.pause_at(Time.now + 60)
+    expect(mount("<button>Save</button>")).to be_accessible
+    expect(page.evaluate("new Promise(resolve => { setTimeout(() => resolve('ran')); Promise.resolve().then(() => resolve('held')) })")).to eq("held")
+  end
+
   it "explains how to install axe-core", isolation: :test do
     allow(Prova.config).to receive(:axe_path).and_return("missing/axe.min.js")
     expect { expect(mount("<p>x</p>")).to be_accessible }.to raise_error(Prova::Error, /npm install --save-dev axe-core/)

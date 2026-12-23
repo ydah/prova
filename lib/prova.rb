@@ -44,6 +44,8 @@ module Prova
       @session
     end
 
+    def record_server_error(error) = @session&.server&.record_error(error)
+
     def shutdown
       return unless @session && @session_pid == Process.pid
 

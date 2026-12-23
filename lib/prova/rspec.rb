@@ -8,12 +8,15 @@ RSpec.configure do |config|
   end
 
   config.include Prova::DSL, type: :browser
+  # Reserve the place of the matchers here, so that modules included later take precedence.
+  matchers = Module.new
+  config.include matchers, type: :browser
   config.when_first_matching_example_defined(type: :browser) do
     [Prova::Matchers::Matcher, Prova::Accessibility, Prova::Screenshot].each do |matcher|
       matcher.include RSpec::Matchers::Composable
       matcher.prepend Prova::Matchers::RememberFailure
     end
-    config.include Prova::Matchers, type: :browser
+    matchers.include Prova::Matchers
   end
 
   # The around hooks of the example run inside this one, before begin_test.

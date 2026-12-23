@@ -27,6 +27,12 @@ RSpec.describe "Warden" do
     expect_owner("guest")
   end
 
+  it "signs in every Turbo Frame that loads at once" do
+    login_as Todo.create!(title: "Alice")
+    frame = '<turbo-frame id="owner" src="/owner"></turbo-frame>'
+    3.times { expect(mount(frame * 3).locator("turbo-frame").all_inner_texts).to eq(%w[Alice Alice Alice]) }
+  end
+
   it "starts each test signed out" do
     expect_owner("guest")
   end

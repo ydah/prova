@@ -84,6 +84,38 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "waits for channels to unsubscribe before the test ends" do
+    jar = ActionDispatch::TestRequest.create.cookie_jar.tap { |cookies| cookies.signed[:name] = "writer" }
+    run_test do |page|
+      page.context.add_cookies([{ name: "name", value: Rack::Utils.escape(jar[:name]), url: session.server.base_url }])
+      session.mount(ApplicationController.render(inline: '<%= turbo_stream_from "x", channel: GreetingChannel %>', layout: false))
+    end
+    written = -> { Todo.where(title: "written on unsubscribe").count }
+    expect(written.call).to be_positive
+    expect { sleep 0.2 }.not_to change(&written)
+  end
+
+  {
+    "replaces the document" => ->(page) { page.content = "<p>other</p>" },
+    "adds an element to the body" => ->(page) { page.evaluate("void document.body.append(document.createElement('dialog'))") },
+    "changes the root element" => ->(page) { page.evaluate("void document.documentElement.setAttribute('data-theme', 'dark')") }
+  }.each do |name, change|
+    it "restores the page after a test that #{name}" do
+      2.times do
+        run_test do |page|
+          expect(session.mount("<p>ready</p>").inner_text).to eq("ready")
+          expect(page.evaluate("[document.documentElement.dataset.theme ?? null, document.querySelector('dialog')]")).to eq([nil, nil])
+          change.call(page)
+        end
+      end
+    end
+  end
+
+  it "starts on the harness after a test that visits another page" do
+    run_test { |page| page.goto("/profile") }
+    run_test { |page| expect(page.url).to end_with("/__prova__/harness") }
+  end
+
   it "recovers from a crashed page" do
     skip "chrome://crash needs Chromium" unless config.browser == :chromium
     session.begin_test("crash", unit: "file")

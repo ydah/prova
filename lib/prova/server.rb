@@ -18,12 +18,13 @@ module Prova
         @mutex.synchronize { @pending += 1 }
         @app.call(env)
       rescue StandardError, ScriptError => e
-        @mutex.synchronize { @errors << e }
+        record(e)
         raise
       ensure
         @mutex.synchronize { @pending -= 1 }
       end
 
+      def record(error) = @mutex.synchronize { @errors << error }
       def pending = @mutex.synchronize { @pending }
       def take_errors = @mutex.synchronize { @errors.slice!(0..) }
     end
@@ -53,6 +54,21 @@ module Prova
       @tracker.pending.zero?
     end
 
+    # Closing a connection runs the unsubscribed callbacks of its channels on a worker thread.
+    def wait_for_cable(timeout: 1)
+      return unless defined?(::ActionCable::Engine)
+
+      cable = ActionCable.server
+      workers = cable.worker_pool.executor
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      until cable.connections.empty? && workers.completed_task_count == workers.scheduled_task_count
+        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+        sleep 0.005
+      end
+    end
+
+    def record_error(error) = @tracker.record(error)
     def take_errors = @tracker.take_errors
 
     def stop

@@ -20,6 +20,17 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { mount '<turbo-frame id="todos" src="/todos"></turbo-frame>' }.not_to output.to_stderr
   end
 
+  it "does not warn about a Turbo Frame that loads after an interrupted request" do
+    expect do
+      mount <<~HTML
+        <turbo-frame id="todos" src="/todos?slow"></turbo-frame>
+        <script>{ const frame = document.querySelector("turbo-frame"); setTimeout(() => { frame.src = "/todos" }) }</script>
+      HTML
+      page.evaluate("document.querySelector('turbo-frame').loaded")
+      render_turbo_stream("")
+    end.not_to output.to_stderr
+  end
+
   it "waits for fetch before returning the mounted root" do
     page.route("**/slow", ->(route, _request) { route.fulfill(body: "ready") })
     root = mount <<~HTML

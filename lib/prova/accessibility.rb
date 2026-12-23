@@ -6,7 +6,7 @@ module Prova
     LOADED = "() => Boolean(window.axe)"
     LOAD = "(_element, source) => { (0, eval)(source) }"
     RUN = <<~JS
-      (element, options) => window.axe.run(element, options).then(({ violations }) =>
+      (element, options) => window.__prova__.realTime(() => window.axe.run(element, options)).then(({ violations }) =>
         violations.map(({ id, impact, help, helpUrl, nodes }) => ({ id, impact, help, helpUrl, html: nodes.map(node => node.html) })))
     JS
 

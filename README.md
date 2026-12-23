@@ -171,10 +171,10 @@ Prova clears cookies after each test.
 
 Each test process owns a browser session. Use process-based parallelism.
 Prova clears the mounted DOM, cookies and local and session storage after
-each test. Timers, event listeners and module state can survive page reuse.
+each test. Timers, event listeners, module state and the mouse position can survive page reuse.
 Popups close after each test. If a test changes the viewport, routes, clock,
 emulated media or other page settings, holds down a key, or stores data in
-IndexedDB or a cache, or leaves a WebSocket open, the next test starts in a new browser context. Set
+IndexedDB or a cache, changes the page outside `#prova-root`, or leaves a WebSocket open, the next test starts in a new browser context. Set
 isolation to `none` to keep them.
 
 | `PROVA_ISOLATION` | When the page is reset |
@@ -233,7 +233,7 @@ to override the default driver at `./node_modules/.bin/playwright`.
 ## Check accessibility
 
 Install [axe-core](https://github.com/dequelabs/axe-core) with
-`npm install --save-dev axe-core`, then check an element and its descendants.
+`npm install --save-dev axe-core`, then check an element and its descendants. The check does not look inside iframes.
 
 ```ruby
 expect(root).to be_accessible                            # RSpec

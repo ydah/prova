@@ -118,7 +118,10 @@ module Prova
       reset_page(result)
       collect_errors(result)
       stop_trace(result, failed: failed) if tracing?
-      measure(:isolate) { replace_context } if @context_stale && @isolation != :none
+      if @context_stale && @isolation != :none
+        measure(:isolate) { replace_context }
+        collect_errors(result)
+      end
       result
     rescue Playwright::TargetClosedError
       # Browser#connected? stays true after a remote browser exits.
@@ -211,6 +214,7 @@ module Prova
 
     def replace_context
       @context.close
+      @server.wait_for_cable
       open_context
     end
 
