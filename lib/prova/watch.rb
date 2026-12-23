@@ -37,7 +37,7 @@ module Prova
       end
       listener.start
       keyboard = Thread.new do
-        while (key = $stdin.tty? ? $stdin.getch : $stdin.getc)
+        while (key = $stdin.tty? ? $stdin.getch(intr: true) : $stdin.getc)
           events << key
         end
       end
@@ -45,10 +45,11 @@ module Prova
       puts "[prova] Enter: run all, f: run failures, q: quit"
       failed = run_tests(targets)
       loop do
-        event = events.pop
-        case event
-        when "q", "\u0003" then return
-        when "f" then files = failed
+        case event = next_event(events)
+        when "q" then return
+        when "f"
+          files = failed
+          puts "[prova] No failures to rerun" if files.empty?
         when "\r", "\n" then files = targets
         when Array then files = targets(event)
         else next
@@ -65,6 +66,20 @@ module Prova
     end
 
     private
+
+    # Joins file changes that arrived during a run, so that they cause one rerun.
+    def next_event(events)
+      event = @following || events.pop
+      @following = nil
+      while event.is_a?(Array) && !events.empty?
+        @following = events.pop
+        break unless @following.is_a?(Array)
+
+        event |= @following
+        @following = nil
+      end
+      event
+    end
 
     def run_tests(files)
       files.group_by { |file| file.start_with?("spec/") }.flat_map do |rspec, paths|

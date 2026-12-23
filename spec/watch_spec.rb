@@ -2,6 +2,7 @@
 
 require "tmpdir"
 require "open3"
+require "pty"
 require "prova/watch"
 
 RSpec.describe Prova::Watch do
@@ -42,6 +43,25 @@ RSpec.describe Prova::Watch do
     %w[config/routes.rb lib/utils.rb Gemfile.lock].each do |file|
       expect(watch.targets([file])).to eq(:restart)
     end
+  end
+
+  it "joins file changes made during a run and keeps the key that follows" do
+    events = Queue.new
+    [["a.rb"], ["b.rb"], ["a.rb"], "q"].each { |event| events << event }
+    expect(watch.send(:next_event, events)).to eq(%w[a.rb b.rb])
+    expect(watch.send(:next_event, events)).to eq("q")
+  end
+
+  it "starts each output line at the first column of a terminal" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([mini, other])
+    File.write(counter, 'RSpec.describe("counter") { it("passes") { sleep 0.2; puts "first"; puts "second" } }')
+    output = +""
+    PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run") do |reader, writer, _pid|
+      output << reader.readpartial(1024) until output.include?("0 failures")
+      writer << "q"
+    end
+    expect(output).to include("first\r\nsecond\r\n")
   end
 
   it "reruns only failing examples in separate RSpec and Minitest processes" do
