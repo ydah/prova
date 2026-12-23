@@ -4,6 +4,12 @@ module Prova
   # Sets cookies in the browser and in the request that renders components.
   # Follows the cookies method of Rails integration tests, so that helpers written for them work here.
   class Cookies
+    # WebKit does not let another cookie replace one that the server set as HttpOnly.
+    def self.replace(context, **cookie)
+      context.clear_cookies(name: cookie[:name])
+      context.add_cookies([cookie])
+    end
+
     def initialize(context, request, url)
       @context = context
       @request = request
@@ -17,7 +23,7 @@ module Prova
 
     def []=(name, value)
       @request.cookie_jar[name] = value.to_s
-      @context.add_cookies([{ name: name.to_s, value: Rack::Utils.escape(value.to_s), url: @url }])
+      Cookies.replace(@context, name: name.to_s, value: Rack::Utils.escape(value.to_s), url: @url)
     end
 
     def delete(name)

@@ -11,6 +11,7 @@ module Prova
     end
 
     def mount(renderable = nil, navigate: false, layout: nil, **options, &block)
+      prova_load_warden
       html = prova_renderer.render(renderable, **options, &block)
       Prova.session.mount(html, navigate: navigate, layout: layout)
     end
@@ -22,6 +23,7 @@ module Prova
     end
 
     def mount_preview(name, from:, params: {})
+      prova_load_warden
       prova_renderer.render_preview(name, from: from, params: params)
       Prova.session.mount(prova_renderer.rendered_content)
     end
@@ -31,6 +33,12 @@ module Prova
     def with_variant(...) = prova_renderer.with_variant(...)
 
     private
+
+    def prova_load_warden
+      return unless defined?(::Warden::Manager)
+
+      WardenSession.load(page.context, prova_renderer.request, Prova.session.server.base_url)
+    end
 
     def prova_renderer
       @prova_renderer ||= begin

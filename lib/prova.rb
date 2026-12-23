@@ -21,6 +21,7 @@ module Prova
   autoload :Server, "prova/server"
   autoload :Session, "prova/session"
   autoload :ViewComponentRenderer, "prova/view_component_renderer"
+  autoload :WardenSession, "prova/warden_session"
 end
 
 require_relative "prova/configuration"

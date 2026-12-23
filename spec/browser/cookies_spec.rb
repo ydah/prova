@@ -31,6 +31,12 @@ RSpec.describe "Cookies" do
     expect { mount(**profile) }.to output(/"profile" did not load/).to_stderr
   end
 
+  it "replaces a cookie that the server set as HttpOnly" do
+    page.goto("/profile/new?name=Alice")
+    cookies["name"] = "Bob"
+    expect(page.context.cookies.map { |cookie| cookie.values_at("name", "value") }).to eq([%w[name Bob]])
+  end
+
   it "reads and deletes cookies" do
     cookies[:theme] = "dark mode"
     page.evaluate("document.cookie = 'from_page=a%20b'")

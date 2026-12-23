@@ -1,0 +1,38 @@
+require "rails_helper"
+
+RSpec.describe "Warden" do
+  include Warden::Test::Helpers
+
+  after { Warden.test_reset! }
+
+  let(:owner) do
+    { inline: '<p><%= request.env["warden"].user&.title || "guest" %></p><%= turbo_frame_tag "owner", src: owner_path %>' }
+  end
+
+  def expect_owner(name)
+    root = mount(**owner)
+    expect(root.locator("p")).to have_text(name)
+    expect(root.locator("turbo-frame")).to have_text(name)
+  end
+
+  it "renders a component for a guest" do
+    expect_owner("guest")
+  end
+
+  it "signs in while rendering and in the browser, and signs out again" do
+    expect_owner("guest")
+    login_as Todo.create!(title: "Alice")
+    2.times { expect_owner("Alice") }
+    logout
+    expect_owner("guest")
+  end
+
+  it "starts each test signed out" do
+    expect_owner("guest")
+  end
+
+  it "keeps Current attributes set by the test" do
+    Current.person = "Alice"
+    expect(mount(inline: "<%= Current.person %>")).to have_text("Alice")
+  end
+end

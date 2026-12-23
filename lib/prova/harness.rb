@@ -33,6 +33,7 @@ module Prova
       when %r{\A/mounts/(\h+)\z}
         env["prova.token"] = Regexp.last_match(1)
         Prova.harness_controller.action(:mounted).call(env)
+      when "/session" then [204, {}, []]
       else [404, { "content-type" => "text/plain" }, ["prova: not found"]]
       end
     end

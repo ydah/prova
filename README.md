@@ -154,6 +154,17 @@ class AccountMenuTest < Prova::TestCase
 end
 ```
 
+With Devise, include its integration helpers and call `sign_in user` before
+`mount`. Components can call `current_user` and `user_signed_in?`, also for
+guests. In Minitest, include the module in the test class.
+
+```ruby
+RSpec.configure do |config|
+  config.include Devise::Test::IntegrationHelpers, type: :browser
+end
+```
+
+Other Warden apps can use `login_as` from `Warden::Test::Helpers`.
 Prova clears cookies after each test.
 
 ## Isolation and configuration
