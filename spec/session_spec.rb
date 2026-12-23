@@ -64,6 +64,16 @@ RSpec.describe Prova::Session do
     expect(result.js_errors.join).to match(/from popup.*explode/m)
   end
 
+  it "reports each error that Stimulus catches in a controller once" do
+    result = run_test do
+      root = session.mount('<button data-controller="broken" data-action="broken#act" data-broken-on-connect-value="true">x</button>')
+      root.get_by_role("button").click
+    end
+    expect(result.js_errors).to match([/broken connect/, /broken action/])
+    # WebKit sends the location of the second throw instead of the original stack.
+    expect(result.js_errors).to all(include("broken_controller")) unless config.browser == :webkit
+  end
+
   it "reports script errors raised by the server" do
     allow_any_instance_of(TodosController).to receive(:index).and_raise(NotImplementedError, "not yet")
     result = run_test { |page| page.evaluate("fetch('/todos').then(response => response.status)") }
