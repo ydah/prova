@@ -80,6 +80,28 @@ RSpec.describe Prova::Watch do
     expect(output).to match(/examples?, .*watch returned\s*\z/m)
   end
 
+  it "keeps Bundler settings from the environment when it restarts" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([counter, mini, other])
+    FileUtils.mkdir("config")
+    File.write("config/environment.rb", "Class.new(Rails::Application)")
+    env = { "BUNDLE_GEMFILE" => Bundler.default_gemfile.to_s, "PROVA_WS_ENDPOINT" => "ws://unused" }
+    output = +""
+    Bundler.with_original_env do
+      PTY.spawn(env, "bundle", "exec", "prova", "watch") do |reader, writer, _pid|
+        output << reader.readpartial(1024) until output.include?("q: quit")
+        until output.scan("q: quit").size == 2
+          File.write("config/routes.rb", "# #{output.size} #{Time.now.to_f}")
+          output << reader.readpartial(1024) if reader.wait_readable(1)
+        end
+        writer << "q"
+      rescue EOFError, Errno::EIO
+        nil
+      end
+    end
+    expect(output.scan("q: quit").size).to eq(2), output
+  end
+
   it "reruns only failing examples in separate RSpec and Minitest processes" do
     skip unless Process.respond_to?(:fork)
     File.write(counter, <<~RUBY)
