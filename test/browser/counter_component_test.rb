@@ -18,6 +18,12 @@ class CounterComponentBrowserTest < Prova::TestCase
     expect_element(frame.get_by_role("listitem")).to_have_text("牛乳を買う")
   end
 
+  test "アクセシビリティを検査する" do
+    expect_element(mount(CounterComponent.new)).to_be_accessible
+    error = assert_raises(Minitest::Assertion) { expect_element(mount("<button></button>")).to_be_accessible }
+    assert_includes error.message, "button-name"
+  end
+
   test "CSS で隠れている本文は見えない" do
     disclosure = mount(DisclosureComponent.new(summary: "詳細")) { "本文です" }
 

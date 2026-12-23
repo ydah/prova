@@ -16,6 +16,14 @@ RSpec.describe TodoFrameComponent do
     expect(frame.get_by_role("listitem")).to have_count(0)
   end
 
+  it "マウントした直後のブロードキャストを受け取れる" do
+    root = mount(inline: '<%= turbo_stream_from "todos" %><ul id="list"></ul>')
+
+    Turbo::StreamsChannel.broadcast_append_to("todos", target: "list", html: "<li>届いた行</li>")
+
+    expect(root.get_by_text("届いた行")).to be_visible
+  end
+
   it "Turbo Stream を適用できる" do
     frame = mount described_class.new
 

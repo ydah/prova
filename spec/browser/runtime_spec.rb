@@ -1,9 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Browser runtime", isolation: :context do
-  it "warns when it cannot check Stimulus connections" do
+  it "warns once when it cannot check Stimulus connections" do
     page.evaluate("delete window.Stimulus")
     expect { mount '<section data-controller="disclosure"></section>' }.to output(/window.Stimulus/).to_stderr
+    expect { mount '<section data-controller="disclosure"></section>' }.not_to output.to_stderr
   end
 
   it "reports an outstanding Turbo navigation before a missing Stimulus connection" do

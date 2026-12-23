@@ -4,24 +4,27 @@ require_relative "prova/version"
 require "securerandom"
 require "fileutils"
 require "digest"
-require "playwright"
 require "rails"
 
 module Prova
   class Error < StandardError; end
   class JavaScriptError < Error; end
   class ServerError < Error; end
+
+  # Bundler requires Prova for every test run. Load Playwright and Puma only for browser tests.
+  autoload :Accessibility, "prova/accessibility"
+  autoload :BrowserServer, "prova/browser_server"
+  autoload :Matchers, "prova/matchers"
+  autoload :Renderer, "prova/renderer"
+  autoload :Screenshot, "prova/screenshot"
+  autoload :Server, "prova/server"
+  autoload :Session, "prova/session"
+  autoload :ViewComponentRenderer, "prova/view_component_renderer"
 end
 
 require_relative "prova/configuration"
-require_relative "prova/browser_server"
-require_relative "prova/server"
 require_relative "prova/harness"
-require_relative "prova/renderer"
-require_relative "prova/session"
-require_relative "prova/screenshot"
 require_relative "prova/dsl"
-require_relative "prova/matchers"
 require_relative "prova/railtie"
 
 module Prova

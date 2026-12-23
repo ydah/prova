@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "playwright"
+
 module Prova
   class Session
     HARNESS_PATH = "/__prova__/harness"
@@ -293,7 +295,8 @@ module Prova
 
     def warn_unsettled(reason)
       if reason == "window.Stimulus"
-        warn "[prova] Cannot check controller connections without window.Stimulus"
+        warn "[prova] Cannot check controller connections without window.Stimulus" unless @warned_stimulus
+        @warned_stimulus = true
       elsif reason
         warn "[prova] Timed out after #{config.settle_timeout}ms waiting for #{reason}"
       end

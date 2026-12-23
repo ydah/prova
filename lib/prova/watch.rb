@@ -30,6 +30,9 @@ module Prova
     def run
       raise Prova::Error, "Watch mode requires fork" unless Process.respond_to?(:fork)
 
+      # Load these once here instead of in every child process.
+      [Prova::Session, Prova::Server, Prova::Matchers]
+
       events = Queue.new
       listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/},
                            only: %r{\A(?:app/|spec/browser/|test/browser/|config/|lib/|Gemfile\.lock\z)}) do |*changes|

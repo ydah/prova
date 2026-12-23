@@ -5,8 +5,10 @@ require "action_controller/test_case"
 
 module Prova
   class Renderer
-    def initialize(controller_class)
+    # Absolute URLs in the component point at this host.
+    def initialize(controller_class, host:)
       @controller_class = controller_class
+      @host = host
     end
 
     def render(renderable = nil, **options, &block)
@@ -20,6 +22,7 @@ module Prova
     def request
       @request ||= ActionDispatch::TestRequest.create.tap do |req|
         req.session = ActionController::TestSession.new
+        req.host = @host
       end
     end
 

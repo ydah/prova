@@ -1,0 +1,26 @@
+require "rails_helper"
+
+RSpec.describe "Accessibility checks" do
+  it "accepts an accessible component" do
+    expect(mount(CounterComponent.new)).to be_accessible
+  end
+
+  it "names the rule, its impact and the elements" do
+    root = mount('<img src="data:,"><button class="save"></button>')
+    expect { expect(root).to be_accessible }.to raise_error(RSpec::Expectations::ExpectationNotMetError) { |error|
+      expect(error.message).to match(/button-name \(critical\).*<button class="save">/m).and include("image-alt")
+    }
+    expect(root.get_by_role("button")).not_to be_accessible
+  end
+
+  it "skips rules and limits tags on request" do
+    root = mount("<button></button>")
+    expect(root).to be_accessible(except: ["button-name"])
+    expect(root).to be_accessible(tags: ["wcag2aaa"])
+  end
+
+  it "explains how to install axe-core", isolation: :test do
+    allow(Prova.config).to receive(:axe_path).and_return("missing/axe.min.js")
+    expect { expect(mount("<p>x</p>")).to be_accessible }.to raise_error(Prova::Error, /npm install --save-dev axe-core/)
+  end
+end

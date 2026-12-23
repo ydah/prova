@@ -1,10 +1,14 @@
 # frozen_string_literal: true
 
+require "playwright"
+
 module Prova
   module Matchers
     def match_screenshot(name, timeout: Prova.config.expect_timeout, **options)
       Screenshot.new(name, caller_locations(1, 1).first.path, timeout, **options)
     end
+
+    def be_accessible(**options) = Accessibility.new(**options)
 
     # RSpec evaluates the parts of a compound matcher again to build its failure message.
     # Repeat a failure instead of waiting for the element once more.

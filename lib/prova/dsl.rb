@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Prova
-  autoload :ViewComponentRenderer, "prova/view_component_renderer"
-
   module DSL
     def page = Prova.session.page
 
@@ -35,7 +33,7 @@ module Prova
     def prova_renderer
       @prova_renderer ||= begin
         renderer = defined?(ViewComponent::Base) ? ViewComponentRenderer : Renderer
-        renderer.new(Prova.config.render_controller.constantize)
+        renderer.new(Prova.config.render_controller.constantize, host: Prova.session.start.server.authority)
       end
     end
   end
@@ -45,6 +43,11 @@ module Prova
       @target = target
       @timeout = timeout
       @test_case = test_case
+    end
+
+    def to_be_accessible(**options)
+      check = Accessibility.new(**options)
+      @test_case.assert check.matches?(@target), check.failure_message
     end
 
     def to_match_screenshot(name, **options)

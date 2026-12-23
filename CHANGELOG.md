@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add `be_accessible` and `to_be_accessible` to check components with axe-core
+- Point `_url` helpers in mounted components at the test server
+- Wait for Turbo Stream subscriptions after mounting
+- Load Playwright, Puma and ChunkyPNG only for browser tests
+- Warn once per run when `window.Stimulus` is missing
 - Save a diff image and count changed pixels when a screenshot differs
 - Accept `max_diff_pixels` and Playwright capture options such as `mask` in screenshot assertions
 - Combine element matchers with `and` and `or` in RSpec

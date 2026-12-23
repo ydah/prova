@@ -44,7 +44,8 @@ module Prova
       self
     end
 
-    def base_url = "http://#{host}:#{port}"
+    def authority = "#{host}:#{port}"
+    def base_url = "http://#{authority}"
 
     def wait_for_pending_requests(timeout: 5)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout

@@ -26,6 +26,7 @@
       <a href="#mount">Mounting components</a>
       <a href="#isolation">Isolation and settings</a>
       <a href="#debug">Debugging</a>
+      <a href="#accessibility">Accessibility</a>
       <a href="#screenshots">Screenshots</a>
       <a href="#watch">Watch mode</a>
       <a href="#environment">Environment variables</a>
@@ -106,7 +107,8 @@ render_turbo_stream '&lt;turbo-stream action=&quot;remove&quot; target=&quot;tod
 </code></pre>
 <p><code>navigate: true</code> loads a full page for code that runs on initial page load.
 Prova serves the harness at <code>/__prova__/harness</code> only in the Rails test
-environment. Rendering uses a test request. Use a system test for sign-in
+environment. Rendering uses a test request whose host is Prova's server, so links and
+frames built with <code>_url</code> helpers load in the browser. Use a system test for sign-in
 flows or navigation across pages.</p>
 <p>With ViewComponent, use <code>with_request_url</code>, <code>with_controller_class</code> or
 <code>with_variant</code> around a mount. Prova keeps ViewComponent's test helpers on a
@@ -204,7 +206,8 @@ end
 </code></pre>
 <p><code>context_options</code> takes any other option of Playwright's <code>new_context</code> method
 and is empty by default. Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
-Turbo and Stimulus connections. Expose the Stimulus application as
+Turbo, Turbo Stream subscriptions and Stimulus connections. A broadcast sent
+right after <code>mount</code> reaches the component. Expose the Stimulus application as
 <code>window.Stimulus</code> to enable the connection check. If the wait times out,
 Prova warns and returns the locator. Playwright assertions retry separately.</p>
 <h3>Run against another browser</h3>
@@ -226,6 +229,16 @@ npx playwright show-trace tmp/prova/TEST_DIRECTORY/trace.zip
 Use <code>PROVA_STATS=1</code> to print timings at shutdown. Set <code>PROVA_CHANNEL=chrome</code>
 or <code>PROVA_EXECUTABLE_PATH</code> to use an installed browser. Set <code>PLAYWRIGHT_CLI</code>
 to override the default driver at <code>./node_modules/.bin/playwright</code>.</p>
+<h2 id="accessibility">Check accessibility</h2>
+<p>Install <a href="https://github.com/dequelabs/axe-core">axe-core</a> with
+<code>npm install --save-dev axe-core</code>, then check an element and its descendants.</p>
+<pre><code class="language-ruby">expect(root).to be_accessible                            # RSpec
+expect_element(root).to_be_accessible                    # Minitest
+expect(root).to be_accessible(except: [&quot;color-contrast&quot;], tags: [&quot;wcag2a&quot;, &quot;wcag2aa&quot;])
+</code></pre>
+<p>A failure lists each rule with its impact and the matching elements. Use
+<code>except</code> to skip rules and <code>tags</code> to select rule sets. Automated rules find
+only some problems. Set <code>config.axe_path</code> if axe-core is not in <code>node_modules</code>.</p>
 <h2 id="screenshots">Compare screenshots</h2>
 <pre><code class="language-ruby">expect(button).to match_screenshot(&quot;save&quot;)            # RSpec
 expect_element(button).to_match_screenshot(&quot;save&quot;)   # Minitest

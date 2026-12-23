@@ -29,11 +29,19 @@ RSpec.describe "mount に渡せるもの" do
   end
 
   it "and でつなげたマッチャーは、失敗を評価し直さない" do
-    root = mount "<p>early</p><script>setTimeout(() => { document.querySelector('p').textContent = 'late' }, 400)</script>"
+    root = mount "<p>early</p><script>{ const p = document.querySelector('p'); setTimeout(() => { p.textContent = 'late' }, 400) }</script>"
     allow(Prova.config).to receive(:expect_timeout).and_return(300)
 
     expect { expect(root).to have_text("late").and be_visible }
       .to raise_error(RSpec::Expectations::ExpectationNotMetError, /late/)
+  end
+
+  it "_url ヘルパーが、テスト用サーバーを指す" do
+    Todo.create!(title: "絶対 URL の行")
+
+    root = mount(inline: '<turbo-frame id="todos" src="<%= todos_url %>"></turbo-frame>')
+
+    expect(root.get_by_role("listitem")).to have_text("絶対 URL の行")
   end
 
   it "パーシャルを渡す" do

@@ -122,7 +122,8 @@ render_turbo_stream '<turbo-stream action="remove" target="todo_1"></turbo-strea
 
 `navigate: true` loads a full page for code that runs on initial page load.
 Prova serves the harness at `/__prova__/harness` only in the Rails test
-environment. Rendering uses a test request. Use a system test for sign-in
+environment. Rendering uses a test request whose host is Prova's server, so links and
+frames built with `_url` helpers load in the browser. Use a system test for sign-in
 flows or navigation across pages.
 
 With ViewComponent, use `with_request_url`, `with_controller_class` or
@@ -173,7 +174,8 @@ end
 
 `context_options` takes any other option of Playwright's `new_context` method
 and is empty by default. Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
-Turbo and Stimulus connections. Expose the Stimulus application as
+Turbo, Turbo Stream subscriptions and Stimulus connections. A broadcast sent
+right after `mount` reaches the component. Expose the Stimulus application as
 `window.Stimulus` to enable the connection check. If the wait times out,
 Prova warns and returns the locator. Playwright assertions retry separately.
 
@@ -194,6 +196,21 @@ Use `HEADED=1` and call `pause` in a test to open the Playwright inspector.
 Use `PROVA_STATS=1` to print timings at shutdown. Set `PROVA_CHANNEL=chrome`
 or `PROVA_EXECUTABLE_PATH` to use an installed browser. Set `PLAYWRIGHT_CLI`
 to override the default driver at `./node_modules/.bin/playwright`.
+
+## Check accessibility
+
+Install [axe-core](https://github.com/dequelabs/axe-core) with
+`npm install --save-dev axe-core`, then check an element and its descendants.
+
+```ruby
+expect(root).to be_accessible                            # RSpec
+expect_element(root).to_be_accessible                    # Minitest
+expect(root).to be_accessible(except: ["color-contrast"], tags: ["wcag2a", "wcag2aa"])
+```
+
+A failure lists each rule with its impact and the matching elements. Use
+`except` to skip rules and `tags` to select rule sets. Automated rules find
+only some problems. Set `config.axe_path` if axe-core is not in `node_modules`.
 
 ## Compare screenshots
 

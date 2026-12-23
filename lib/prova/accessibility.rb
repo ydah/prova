@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+module Prova
+  # Runs axe-core on an element and its descendants.
+  class Accessibility
+    LOADED = "() => Boolean(window.axe)"
+    LOAD = "(_element, source) => { (0, eval)(source) }"
+    RUN = <<~JS
+      (element, options) => window.axe.run(element, options).then(({ violations }) =>
+        violations.map(({ id, impact, help, helpUrl, nodes }) => ({ id, impact, help, helpUrl, html: nodes.map(node => node.html) })))
+    JS
+
+    attr_reader :failure_message
+
+    def initialize(except: [], tags: nil)
+      @options = { rules: except.to_h { |rule| [rule, { enabled: false }] } }
+      @options[:runOnly] = tags if tags
+    end
+
+    def matches?(locator)
+      locator.evaluate(LOAD, arg: source) unless locator.evaluate(LOADED)
+      violations = locator.evaluate(RUN, arg: @options)
+      @failure_message = "Expected no accessibility violations, found #{violations.length}:\n#{violations.map { |v| describe(v) }.join("\n")}"
+      violations.empty?
+    end
+
+    def description = "be accessible"
+    def failure_message_when_negated = "Expected accessibility violations, found none"
+
+    private
+
+    def source
+      File.read(Prova.config.axe_path)
+    rescue Errno::ENOENT
+      raise Error, "Cannot find #{Prova.config.axe_path}. Run npm install --save-dev axe-core"
+    end
+
+    def describe(violation)
+      id, impact, help, url, html = violation.values_at("id", "impact", "help", "helpUrl", "html")
+      ["  #{id} (#{impact}): #{help}", *html.map { |element| "    #{element}" }, "    #{url}"].join("\n")
+    end
+  end
+end
