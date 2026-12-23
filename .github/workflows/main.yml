@@ -22,6 +22,9 @@ jobs:
           - ruby: '3.3'
             rails: '8.0'
             browser: chromium
+          - ruby: '4.0'
+            rails: '8.1'
+            browser: chromium
     env:
       RAILS_VERSION: ${{ matrix.rails }}
       PROVA_BROWSER: ${{ matrix.browser }}
