@@ -46,6 +46,8 @@ module Prova
     INTERRUPTED = /NetworkError when attempting|due to access control checks|Load failed|aborted/
     # In seconds. An endless loop, or a dialog that opens during a navigation, can block a page for good.
     RESET_TIMEOUT = 10
+    # For a page or browser that already failed to respond.
+    CLOSE_TIMEOUT = 2
     # The values of a new context. Without them, a browser follows the operating system.
     MEDIA = { colorScheme: "light", contrast: "no-preference", forcedColors: "none", reducedMotion: "no-preference" }.freeze
 
@@ -153,7 +155,7 @@ module Prova
       # A handler can block the thread that reads from the browser.
       warn "[prova] The browser did not respond after #{@test_name.inspect}. The next test connects again."
       collect_errors(result)
-      stop
+      stop(timeout: CLOSE_TIMEOUT)
       result
     rescue Playwright::TargetClosedError
       # Browser#connected? stays true after a remote browser exits.
@@ -168,10 +170,10 @@ module Prova
       MountRegistry.clear
     end
 
-    def stop
+    def stop(timeout: RESET_TIMEOUT)
       steps = [-> { @context&.close }, -> { @browser&.close }, -> { @execution&.stop }, -> { @server&.stop }]
       steps.each do |step|
-        Timeout.timeout(RESET_TIMEOUT) { step.call }
+        within(timeout, &step)
       rescue StandardError => e
         warn "[prova] #{e.message}"
       end
@@ -219,22 +221,25 @@ module Prova
 
     # An event can arrive after the step that caused it.
     def flush_events
-      evaluate_within(config.settle_timeout / 1000.0, "() => window.__prova__?.flush()")
-    rescue Timeout::Error, Playwright::Error
-      # The reset deals with a page that does not respond or that navigates.
+      within(config.settle_timeout / 1000.0) { @page&.evaluate("() => window.__prova__?.flush()") }
+    rescue Playwright::Error
+      # The reset deals with a page that navigates.
+    rescue Timeout::Error
+      # The reset also deals with a page that does not respond, but not with a browser that does not.
+      within(RESET_TIMEOUT / 2.0) { @context.cookies }
     end
 
     # Timeout.timeout in finish_test can expire at the same time, and nested ones can then raise too late.
-    def evaluate_within(seconds, script)
-      thread = Thread.new { @page&.evaluate(script) }
+    def within(seconds, &block)
+      thread = Thread.new(&block)
       thread.report_on_exception = false
-      thread.join(seconds) ? thread.value : raise(Timeout::Error)
+      thread.join(seconds) ? thread.value : raise(Timeout::Error, "Timed out after #{seconds} seconds")
     end
 
     def clear_page
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
-      state = evaluate_within(RESET_TIMEOUT, "() => window.__prova__?.reset()")
+      state = within(RESET_TIMEOUT) { @page&.evaluate("() => window.__prova__?.reset()") }
       @resetting = true
       case state || ("changed" if @resized || @media_changed || @personal || @page&.workers&.any?)
       when "leaving" then close_page
@@ -243,7 +248,7 @@ module Prova
       end
     rescue Timeout::Error
       warn "[prova] The page did not respond after #{@test_name.inspect}. The next test opens another."
-      close_page
+      within(CLOSE_TIMEOUT) { close_page }
     rescue Playwright::Error
       # The navigation committed before the reset finished.
       close_page

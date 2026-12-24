@@ -370,15 +370,27 @@ RSpec.describe Prova::Session do
   end
 
   it "connects again after a test whose handler blocks the client" do
-    stub_const("Prova::Session::RESET_TIMEOUT", 1)
+    stub_const("Prova::Session::RESET_TIMEOUT", 2)
     expect do
-      run_test(failed: true) do |page|
+      run_test do |page|
         page.on("console", ->(message) { message.args.map(&:json_value) })
         page.evaluate("void setTimeout(() => console.log('x', 1))")
         sleep 0.2
       end
-    end.to output(/did not respond/).to_stderr
+    end.to output(/\A\[prova\] The browser did not respond/).to_stderr
     run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
+  end
+
+  it "keeps the browser after a test with a listener whose page stops responding" do
+    stub_const("Prova::Session::RESET_TIMEOUT", 2)
+    browser = session.page.context.browser
+    expect do
+      run_test do |page|
+        page.on("console", ->(_) {})
+        page.evaluate("void setTimeout(() => { while (true); })")
+      end
+    end.to output(/\A\[prova\] The page did not respond/).to_stderr
+    run_test { |page| expect(page.context.browser).to equal(browser) }
   end
 
   it "lets a running handler see the page before the reset" do
