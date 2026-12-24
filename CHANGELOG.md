@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 - 2026-12-24
 
 - Support Devise and Warden: `sign_in` and `login_as` work, and components can call `current_user`
 - Add `cookies`, so that `sign_in_as` from the Rails authentication generator works in browser tests
