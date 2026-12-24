@@ -251,7 +251,7 @@ browser test.</p>
 end
 </code></pre>
 <p><code>context_options</code> takes any other option of Playwright's <code>new_context</code> method
-and is empty by default. Timeouts are in milliseconds. After mounting, Prova waits for fetch, XHR,
+and is empty by default. Timeouts are in milliseconds. In Playwright, a timeout of 0 has no limit, so do not set <code>expect_timeout</code> or <code>action_timeout</code> to 0 to skip the wait. After mounting, Prova waits for fetch, XHR,
 Turbo, Turbo Stream subscriptions and Stimulus connections. A broadcast sent
 right after <code>mount</code> reaches the component. Expose the Stimulus application as
 <code>window.Stimulus</code> to enable the connection check. If the wait times out,
