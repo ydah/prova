@@ -240,6 +240,17 @@ RSpec.describe Prova::Session do
     expect(result.server_errors.map(&:message)).to match([/to include "goodbye"/])
   end
 
+  it "raises a failed expectation in a predicate without blocking the page" do
+    post = ->(request) { expect(request.method).to eq("POST") }
+    fetch = "(method) => void fetch('/up', { method })"
+    run_test do |page|
+      expect(page.expect_request(post) { page.evaluate(fetch, arg: "POST") }.url).to end_with("/up")
+      expect { page.expect_request(post) { page.evaluate(fetch, arg: "GET") } }.to raise_error(/expected: "POST"/)
+      expect { page.context.expect_event("request", predicate: post) { page.evaluate(fetch, arg: "GET") } }.to raise_error(/expected: "POST"/)
+      expect(page.evaluate("1 + 1")).to eq(2)
+    end
+  end
+
   it "does not blame a test for a route handler that outlives its page" do
     handling = Queue.new
     errors = Array.new(2) do |index|

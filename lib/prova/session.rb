@@ -272,6 +272,12 @@ module Prova
       end
       watch_events(target)
       exposing = method(:report_failures)
+      guard = ->(value) { value.is_a?(Proc) ? exposing.call(value) : value }
+      target.methods.grep(/\A(expect_|wait_for_event\z)/).each do |name|
+        target.define_singleton_method(name) do |*args, **options, &block|
+          super(*args.map(&guard), **options.transform_values(&guard), &block)
+        end
+      end
       %i[expose_function expose_binding].each do |name|
         target.define_singleton_method(name) do |function, handler|
           mark.call
@@ -321,7 +327,7 @@ module Prova
       # The handler had already answered.
     end
 
-    # Playwright rejects the promise in the page for a StandardError, which a test can want.
+    # Playwright rejects the promise in the page, or the wait, for a StandardError. A test can want the former.
     def report_failures(handler)
       lambda do |*args|
         test = @test
