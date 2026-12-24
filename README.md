@@ -135,6 +135,9 @@ with_request_url("/todos?x=1") { mount CounterComponent.new }
 mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 ```
 
+`mount_preview` leaves out the layout of the preview, because the page already has
+one. It also takes `navigate: true` and `layout`.
+
 ## Sign in
 
 `cookies` works as in a Rails integration test. It sets cookies in the browser

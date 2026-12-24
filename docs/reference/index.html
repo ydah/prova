@@ -117,6 +117,8 @@ separate object so their <code>page</code> method cannot replace Playwright's.</
 <pre><code class="language-ruby">with_request_url(&quot;/todos?x=1&quot;) { mount CounterComponent.new }
 mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 </code></pre>
+<p><code>mount_preview</code> leaves out the layout of the preview, because the page already has
+one. It also takes <code>navigate: true</code> and <code>layout</code>.</p>
 <h3>Pick a rendering mode</h3>
 <table>
 <thead>
@@ -136,7 +138,7 @@ mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 </tr>
 <tr>
 <td><code>mount_preview(name, from:, params: {})</code></td>
-<td>Render a ViewComponent preview in the harness.</td>
+<td>Render a ViewComponent preview in the harness, without the layout of the preview.</td>
 </tr>
 <tr>
 <td><code>render_turbo_stream(html)</code></td>

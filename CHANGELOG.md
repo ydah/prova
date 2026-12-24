@@ -6,6 +6,8 @@
 - Add `cookies`, so that `sign_in_as` from the Rails authentication generator works in browser tests
 - Add `be_accessible` and `to_be_accessible` to check components or the whole page with axe-core
 - Point `_url` helpers in mounted components at the test server
+- Mount a preview without its layout, whose scripts ran again and whose text became part of the component. Tests that relied on that layout, including screenshots, can change
+- Accept `navigate` and `layout` in `mount_preview`
 - Wait for Turbo Stream subscriptions after mounting
 - Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
