@@ -16,6 +16,7 @@
 - Start another browser if the previous one exits, instead of failing every remaining test
 - Warn when a Turbo Frame in a mounted component does not load
 - Warn once per run when `window.Stimulus` is missing
+- Fail `not_to match_screenshot` if there is no baseline yet, instead of passing
 - Save a diff image and count changed pixels when a screenshot differs
 - Accept `max_diff_pixels` and Playwright capture options such as `mask` in screenshot assertions
 - Combine element matchers with `and` and `or` in RSpec

@@ -25,7 +25,10 @@ module Prova
     end
 
     def description = "match screenshot #{@name.inspect}"
-    def failure_message_when_negated = "Expected the screenshot not to match #{@path}"
+    def failure_message_when_negated = @failure_message || "Expected the screenshot not to match #{@path}"
+
+    # A new baseline or an unstable image is not a difference.
+    def does_not_match?(locator) = !matches?(locator) && @differs
 
     def matches?(locator)
       image = stable_image(locator)
@@ -48,6 +51,7 @@ module Prova
       difference, diff = compare(ChunkyPNG::Image.from_blob(baseline), ChunkyPNG::Image.from_blob(image))
       return true unless difference
 
+      @differs = true
       actual = File.join(Prova.config.artifacts_dir, File.basename(@path))
       FileUtils.mkdir_p(File.dirname(actual))
       File.binwrite(actual, image)

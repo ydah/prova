@@ -68,6 +68,15 @@ RSpec.describe "Screenshot comparison" do
       expect(matcher.failure_message_when_negated).to include("not to match")
     end
 
+    it "expects a difference from an existing baseline when negated" do
+      box = mount('<div id="box" style="width: 20px; height: 10px"></div>').locator("#box")
+      check = -> { expect(box).not_to Prova::Screenshot.new("box", @file, 5_000) }
+      expect(&check).to raise_error(RSpec::Expectations::ExpectationNotMetError, /Created/)
+      expect(&check).to raise_error(RSpec::Expectations::ExpectationNotMetError, /not to match/)
+      box.evaluate("(box) => { box.style.background = '#f00' }")
+      check.call
+    end
+
     it "reports a size change" do
       compare("")
       expect(compare("width: 30px")).to match([false, /size changed from 20x10 to 30x10/])
