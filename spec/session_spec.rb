@@ -313,6 +313,20 @@ RSpec.describe Prova::Session do
     expect(session.page).to equal(first)
   end
 
+  it "removes a listener added with once after the first event or the test" do
+    messages = []
+    accept = ->(dialog) { messages << dialog.message && dialog.accept }
+    pages = Array.new(2) do |index|
+      run_test do |page|
+        page.once("dialog", accept) if index.zero?
+        expect(page.evaluate("[confirm('a'), confirm('b')]")).to eq([index.zero?, false])
+        page.once("dialog", accept) if index.zero?
+      end && session.page
+    end
+    expect(messages).to eq(["a"])
+    expect(pages.uniq.size).to eq(1)
+  end
+
   it "keeps event listeners that were added outside of a test" do
     run_test { nil }
     session.page.on("dialog", ->(dialog) { dialog.accept })

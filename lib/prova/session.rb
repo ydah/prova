@@ -310,10 +310,14 @@ module Prova
         remember.call(self, event, handler)
         super(event, reporting[handler])
       end
-      # Playwright cannot remove these.
+      # The Ruby client keeps the listener after the first event, so a second dialog would stay open.
       target.define_singleton_method(:once) do |event, handler|
-        mark.call
-        super(event, reporting[handler])
+        pending = [handler]
+        first = lambda do |*args|
+          off(event, first)
+          pending.shift&.call(*args)
+        end
+        on(event, first)
       end
       target.define_singleton_method(:off) { |event, handler| super(event, reporting[handler]) }
       # The wait raises the error, so the test does not need a report.
