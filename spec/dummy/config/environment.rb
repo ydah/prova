@@ -24,11 +24,6 @@ class DummyApplication < Rails::Application
   config.action_dispatch.show_exceptions = :rescuable
   config.action_controller.allow_forgery_protection = false
   config.hosts.clear
-  config.middleware.use Warden::Manager do |manager|
-    manager.intercept_401 = false
-    manager.serialize_into_session(&:id)
-    manager.serialize_from_session { |id| Todo.find_by(id: id) }
-  end
 end
 
 Rails.application.initialize!

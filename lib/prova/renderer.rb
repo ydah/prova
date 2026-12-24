@@ -12,11 +12,15 @@ module Prova
     end
 
     def render(renderable = nil, **options, &block)
+      kept = controller.instance_variables
       case renderable
       when String then renderable
       when nil then view_context.render(**options, &block)
       else view_context.render(renderable, &block)
       end.to_s
+    ensure
+      # Each request has a new controller. Drop what the component stored in this one, such as Devise's current_user.
+      (controller.instance_variables - kept).each { |name| controller.remove_instance_variable(name) }
     end
 
     def request

@@ -37,6 +37,8 @@ module Prova
     # Render with the user and cookies that the browser has now. Most components need neither,
     # so read them on first use.
     def prova_load_browser_state
+      # Devise defines its helpers with the routes.
+      Rails.application.reload_routes_unless_loaded
       jar = cookies
       env = prova_renderer.request.env
       ["warden", "HTTP_COOKIE", "action_dispatch.cookies"].each { |key| env.delete(key) }
@@ -47,7 +49,7 @@ module Prova
         end
       end
       # Sign in before the page loads several Turbo Frames at once.
-      env["warden"] if defined?(::Warden::Manager) && WardenSession.pending?
+      env["warden"] if WardenSession.pending?
     end
 
     def prova_renderer

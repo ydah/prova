@@ -139,7 +139,8 @@ mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 
 `cookies` works as in a Rails integration test. It sets cookies in the browser
 and in the request that renders the component. Turbo Frames and Action Cable
-connections receive them too. The `sign_in_as` helper from
+connections receive them too. Action Cable keeps the user of an open connection,
+so sign in before mounting a component with a subscription. The `sign_in_as` helper from
 `bin/rails generate authentication` works without changes.
 
 ```ruby
@@ -188,7 +189,8 @@ Prova clears cookies after each test.
 
 Each test process owns a browser session. Use process-based parallelism.
 Prova clears the mounted DOM, cookies and local and session storage after
-each test. Timers, event listeners, module state and the mouse position can survive page reuse.
+each test. Timers, event listeners, module state, styles added to the
+document head and the mouse position can survive page reuse.
 Popups close after each test. If a test changes the viewport or the
 page outside `#prova-root`, or leaves a WebSocket open, Prova loads the page again.
 If a test changes routes, the clock, emulated media or other page settings,

@@ -54,14 +54,17 @@ module Prova
       @tracker.pending.zero?
     end
 
+    # Runs the block, which closes the open connections, and waits for them.
     # Closing a connection runs the unsubscribed callbacks of its channels on a worker thread.
-    def wait_for_cable(timeout: 1)
-      return unless defined?(::ActionCable::Engine)
+    def close_cable(timeout: 1)
+      return yield unless defined?(::ActionCable::Engine)
 
-      cable = ActionCable.server
-      workers = cable.worker_pool.executor
+      # The next page can open a connection of its own. Action Cable can also keep one that closed while it opened.
+      closing = ActionCable.server.connections.dup
+      yield
+      workers = ActionCable.server.worker_pool.executor
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
-      until cable.connections.empty? && workers.completed_task_count == workers.scheduled_task_count
+      until closing.none? { |connection| connection.send(:websocket).alive? } && workers.completed_task_count == workers.scheduled_task_count
         break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
         sleep 0.005

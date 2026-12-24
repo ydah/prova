@@ -7,6 +7,7 @@
 - Add `be_accessible` and `to_be_accessible` to check components or the whole page with axe-core
 - Point `_url` helpers in mounted components at the test server
 - Wait for Turbo Stream subscriptions after mounting
+- Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
 - Keep the browser page after a test that uses Turbo Streams or changes the viewport, so that the next test starts sooner
 - Start another browser if the previous one exits, instead of failing every remaining test
@@ -29,7 +30,7 @@
 - Skip failure artifacts for skipped Minitest tests
 - Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test
 - Close popups after each test
-- Discard changes to `<html>`, `<body>` and elements outside `#prova-root` after each test
+- Discard changes to the title, `<html>`, `<body>` and elements outside `#prova-root` after each test
 - Mount again after a test that replaces the document or visits another page
 - Wait for Action Cable channels to unsubscribe before a test ends
 - Stop a navigation started at the end of a test from failing it or the next one

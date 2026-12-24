@@ -45,7 +45,8 @@ module Prova
       return self if @started
 
       measure(:server_start) { @server = Server.new(Rails.application).start }
-      warm_up = Thread.new { render_harness }
+      # Rendering would use up a pending sign-in.
+      warm_up = Thread.new { render_harness unless WardenSession.pending? }
       measure(:browser_launch) { launch_browser }
       warm_up.join
       measure(:context_open) { open_context }
@@ -169,7 +170,7 @@ module Prova
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
       state = @page&.evaluate("() => window.__prova__?.reset()")
-      case state || ("changed" if @resized)
+      case state || ("changed" if @resized || @personal)
       when "leaving" then close_page
       when "leftovers" then @context_stale = true
       when "changed" then @isolation == :none ? @context_stale = true : reload_page
@@ -187,8 +188,7 @@ module Prova
       @context.clear_cookies
       @page.viewport_size = config.viewport if @resized
       @resized = false
-      @page.goto(HARNESS_PATH)
-      @server.wait_for_cable
+      @server.close_cable { load_harness(@page) }
     end
 
     def close_page
@@ -229,8 +229,7 @@ module Prova
     end
 
     def replace_context
-      @context.close
-      @server.wait_for_cable
+      @server.close_cable { @context.close }
       open_context
     end
 
@@ -268,7 +267,7 @@ module Prova
       watch_settings(page)
       watch_settings(page, VIEWPORT_METHODS, mark: -> { mark_resized if @testing })
       watch_held_inputs(page)
-      page.goto(HARNESS_PATH)
+      load_harness(page)
       page
     end
 
@@ -282,13 +281,19 @@ module Prova
       when :context
         measure(:isolate) { replace_context }
       when :test, :file
-        measure(:isolate) { @page.goto(HARNESS_PATH) } if changed || @isolation == :test
+        measure(:isolate) { load_harness(@page) } if changed || @isolation == :test
       end
     end
 
     def ensure_on_harness
       return if page.url == "#{server.base_url}#{HARNESS_PATH}"
 
+      load_harness(page)
+    end
+
+    def load_harness(page)
+      # The layout can show the user of this test.
+      @personal = @context.cookies.any? || WardenSession.pending?
       page.goto(HARNESS_PATH)
     end
 

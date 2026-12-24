@@ -4,5 +4,5 @@
     <%= stylesheet_link_tag "application" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body><%= yield %></body>
+  <body><%= yield %><footer id="account"><%= request.env["warden"]&.user&.title %></footer></body>
 </html>

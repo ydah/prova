@@ -4,6 +4,8 @@ require "rails_helper"
 require "tmpdir"
 
 RSpec.describe Prova::Session do
+  include Warden::Test::Helpers
+
   before(:all) do
     @browser_dir = Dir.mktmpdir
     config = Prova::Configuration.new.tap { |c| c.artifacts_dir = @browser_dir }
@@ -84,6 +86,28 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "does not wait for a connection that closed while it opened" do
+    session.start
+    closed = instance_double(ActionCable::Connection::Base)
+    allow(closed).to receive(:send).with(:websocket).and_return(instance_double(ActionCable::Connection::WebSocket, alive?: false))
+    ActionCable.server.connections << closed
+    run_test do |page|
+      session.mount("<p>ready</p>")
+      page.evaluate("void document.body.append(document.createElement('dialog'))")
+    end
+    expect(session.timings[:reset]).to be < 0.9
+  ensure
+    ActionCable.server.connections.delete(closed)
+  end
+
+  it "leaves a pending sign-in for the first test" do
+    Warden.on_next_request { nil }
+    session.start
+    expect(Warden._on_next_request.size).to eq(1)
+  ensure
+    Warden.test_reset!
+  end
+
   it "waits for channels to unsubscribe before the test ends" do
     jar = ActionDispatch::TestRequest.create.cookie_jar.tap { |cookies| cookies.signed[:name] = "writer" }
     run_test do |page|
@@ -98,15 +122,24 @@ RSpec.describe Prova::Session do
   {
     "replaces the document" => ->(page) { page.content = "<p>other</p>" },
     "adds an element to the body" => ->(page) { page.evaluate("void document.body.append(document.createElement('dialog'))") },
-    "changes the root element" => ->(page) { page.evaluate("void document.documentElement.setAttribute('data-theme', 'dark')") }
+    "changes the root element" => ->(page) { page.evaluate("void document.documentElement.setAttribute('data-theme', 'dark')") },
+    "changes the layout" => ->(page) { page.evaluate("void document.querySelector('footer').append('Saved')") },
+    "changes the title" => ->(page) { page.evaluate("void (document.title = 'Saved')") }
   }.each do |name, change|
     it "restores the page after a test that #{name}" do
       2.times do
         run_test do |page|
           expect(session.mount("<p>ready</p>").inner_text).to eq("ready")
-          expect(page.evaluate("[document.documentElement.dataset.theme ?? null, document.querySelector('dialog')]")).to eq([nil, nil])
+          expect(page.evaluate("[document.documentElement.dataset.theme ?? '', document.querySelector('dialog'), document.body.innerText, document.title]")).to eq(["", nil, "ready", ""])
           change.call(page)
         end
+      end
+    end
+
+    it "restores the page after a test that only #{name}" do
+      run_test { |page| change.call(page) }
+      run_test do |page|
+        expect(page.evaluate("[document.documentElement.dataset.theme ?? '', document.querySelector('dialog'), document.body.innerText, document.title]")).to eq(["", nil, "", ""])
       end
     end
   end

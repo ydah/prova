@@ -20,6 +20,12 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { mount '<turbo-frame id="todos" src="/todos"></turbo-frame>' }.not_to output.to_stderr
   end
 
+  it "does not warn about a Turbo Frame in an error response" do
+    root = nil
+    expect { root = mount('<turbo-frame id="todos" src="/todos?invalid=1"></turbo-frame>') }.not_to output.to_stderr
+    expect(root.inner_text).to eq("invalid")
+  end
+
   it "does not warn about a Turbo Frame that loads after an interrupted request" do
     expect do
       mount <<~HTML
@@ -29,6 +35,15 @@ RSpec.describe "Browser runtime", isolation: :context do
       page.evaluate("document.querySelector('turbo-frame').loaded")
       render_turbo_stream("")
     end.not_to output.to_stderr
+  end
+
+  it "applies a Turbo Stream before returning" do
+    root = mount('<p id="target">before</p>')
+    texts = Array.new(5) do |index|
+      render_turbo_stream(%(<turbo-stream action="update" target="target"><template>#{index}</template></turbo-stream>))
+      root.inner_text
+    end
+    expect(texts).to eq(%w[0 1 2 3 4])
   end
 
   it "waits for fetch before returning the mounted root" do

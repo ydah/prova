@@ -31,6 +31,14 @@ RSpec.describe "Cookies" do
     expect { mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>') }.not_to output.to_stderr
   end
 
+  it "waits for a subscription that replaces a rejected one" do
+    sign_in_as("rejected")
+    mount(inline: '<div id="source"><%= turbo_stream_from "greeting", channel: GreetingChannel %></div>')
+    slow = ApplicationController.render(inline: '<%= turbo_stream_from "slow", channel: SlowChannel %>', layout: false)
+    render_turbo_stream(%(<turbo-stream action="update" target="source"><template>#{slow}</template></turbo-stream>))
+    expect(page.locator("[channel=SlowChannel]").get_attribute("connected")).to eq("")
+  end
+
   it "leaves out cookies of other sites" do
     page.context.add_cookies([{ name: "other", value: "1", url: "https://example.com" }])
     expect(cookies[:other]).to be_nil

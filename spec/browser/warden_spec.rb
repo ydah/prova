@@ -6,7 +6,7 @@ RSpec.describe "Warden" do
   after { Warden.test_reset! }
 
   let(:owner) do
-    { inline: '<p><%= request.env["warden"].user&.title || "guest" %></p><%= turbo_frame_tag "owner", src: owner_path %>' }
+    { inline: '<p><%= current_owner&.title || "guest" %></p><%= turbo_frame_tag "owner", src: owner_path %>' }
   end
 
   def expect_owner(name)
@@ -33,7 +33,17 @@ RSpec.describe "Warden" do
     3.times { expect(mount(frame * 3).locator("turbo-frame").all_inner_texts).to eq(%w[Alice Alice Alice]) }
   end
 
+  it "renders the layout for the user" do
+    login_as Todo.create!(title: "Alice")
+    mount("<p>x</p>", navigate: true)
+    expect(page.locator("#account")).to have_text("Alice")
+    mount("<p>x</p>")
+    expect(page.locator("#account")).to have_text("Alice")
+  end
+
   it "starts each test signed out" do
+    mount("<p>x</p>")
+    expect(page.locator("#account")).to have_text("")
     expect_owner("guest")
   end
 
