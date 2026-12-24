@@ -135,6 +135,7 @@ module Prova
       result
     ensure
       @testing = false
+      @test = nil
       @lock.synchronize { @console.clear }
       MountRegistry.clear
     end
@@ -261,7 +262,8 @@ module Prova
 
     # Playwright only prints an error from a route handler and leaves the request open.
     def watch_handlers(target)
-      reporting = remember_reporting
+      # Playwright finds a route by an equal handler, and the handler of an event by its identity.
+      reporting = Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }
       mark = -> { @context_stale = true if @testing }
       target.define_singleton_method(:route) do |url, handler, **options|
         mark.call
@@ -272,12 +274,6 @@ module Prova
       end
       watch_events(target)
       exposing = method(:report_failures)
-      guard = ->(value) { value.is_a?(Proc) ? exposing.call(value) : value }
-      target.methods.grep(/\A(expect_|wait_for_event\z)/).each do |name|
-        target.define_singleton_method(name) do |*args, **options, &block|
-          super(*args.map(&guard), **options.transform_values(&guard), &block)
-        end
-      end
       %i[expose_function expose_binding].each do |name|
         target.define_singleton_method(name) do |function, handler|
           mark.call
@@ -288,7 +284,7 @@ module Prova
 
     # An error in an event handler ends the thread that reads from the browser.
     def watch_events(target)
-      reporting = remember_reporting
+      reporting = Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
       mark = -> { @context_stale = true if @testing }
       %i[on once].each do |name|
         target.define_singleton_method(name) do |event, handler|
@@ -297,21 +293,23 @@ module Prova
         end
       end
       target.define_singleton_method(:off) { |event, handler| super(event, reporting[handler]) }
-    end
-
-    # Playwright removes a handler by its identity.
-    def remember_reporting
-      Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
+      # The wait raises the error, so the test does not need a report.
+      guarding = ->(value) { value.is_a?(Proc) ? report_failures(value, record: false) : value }
+      target.methods.grep(/\A(expect_|wait_for_event\z)/).each do |name|
+        target.define_singleton_method(name) do |*args, **options, &block|
+          super(*args.map(&guarding), **options.transform_values(&guarding), &block)
+        end
+      end
     end
 
     def report_errors(handler)
       lambda do |*args|
         test = @test
         handler.call(*args)
-      rescue Playwright::TargetClosedError
+      rescue Playwright::TargetClosedError, Playwright::AlreadyDisposedError
         # The test ended first.
       rescue Exception => e # Failed expectations are not StandardErrors.
-        @server&.record_error(e) if test.equal?(@test)
+        @server&.record_error(e) if test && test.equal?(@test)
         # The thread that reads from the browser can run the handler, so it must not wait for an answer.
         Thread.new { release(args.first) }
       end
@@ -323,19 +321,19 @@ module Prova
       when Playwright::Route then subject.abort
       when Playwright::Dialog then subject.dismiss
       end
-    rescue Playwright::Error
+    rescue Playwright::Error, RuntimeError
       # The handler had already answered.
     end
 
     # Playwright rejects the promise in the page, or the wait, for a StandardError. A test can want the former.
-    def report_failures(handler)
+    def report_failures(handler, record: true)
       lambda do |*args|
         test = @test
         handler.call(*args)
       rescue StandardError
         raise
       rescue Exception => e
-        @server&.record_error(e) if test.equal?(@test)
+        @server&.record_error(e) if record && test && test.equal?(@test)
         raise e.message
       end
     end

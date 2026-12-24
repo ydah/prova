@@ -247,8 +247,73 @@ RSpec.describe Prova::Session do
       expect(page.expect_request(post) { page.evaluate(fetch, arg: "POST") }.url).to end_with("/up")
       expect { page.expect_request(post) { page.evaluate(fetch, arg: "GET") } }.to raise_error(/expected: "POST"/)
       expect { page.context.expect_event("request", predicate: post) { page.evaluate(fetch, arg: "GET") } }.to raise_error(/expected: "POST"/)
+      open = <<~JS
+        () => new Promise(resolve => {
+          window.socket = new WebSocket(location.origin.replace("http", "ws") + "/cable", ["actioncable-v1-json"])
+          socket.onopen = resolve
+        })
+      JS
+      socket = page.expect_websocket { page.evaluate(open) }
+      wait = -> { socket.expect_event("framereceived", predicate: ->(frame) { expect(frame.to_s).to eq("x") }) { page.evaluate("socket.send('{}')") } }
+      expect(&wait).to raise_error(/expected: "x"/)
       expect(page.evaluate("1 + 1")).to eq(2)
+    end.then { |result| expect(result.server_errors).to be_empty }
+  end
+
+  it "blames the test that closes its connection for an error in the channel" do
+    connect = <<~JS
+      () => new Promise(resolve => {
+        const socket = new WebSocket(location.origin.replace("http", "ws") + "/cable", ["actioncable-v1-json"])
+        const identifier = JSON.stringify({ channel: "LateChannel" })
+        socket.onopen = () => socket.send(JSON.stringify({ command: "subscribe", identifier }))
+        socket.onmessage = ({ data }) => {
+          if (!data.includes("confirm_subscription")) return
+          socket.onclose = resolve
+          socket.close()
+        }
+      })
+    JS
+    allow(Prova).to receive(:record_server_error) { |error| session.server.record_error(error) }
+    stub_const("LateChannel", Class.new(ApplicationCable::Channel) { def unsubscribed = sleep(0.15) && raise("late") })
+    results = [run_test { |page| page.evaluate(connect) }, run_test { sleep 0.3 }]
+    expect(results.map { |result| result.server_errors.map(&:message) }).to eq([["late"], []])
+  end
+
+  it "removes a route given an equal handler" do
+    def self.fake(route, _) = route.fulfill(body: "fake")
+    run_test do |page|
+      page.route("**/up", method(:fake))
+      page.unroute("**/up", handler: method(:fake))
+      expect(page.evaluate("fetch('/up').then(response => response.text())")).to include("<html>")
     end
+  end
+
+  it "does not blame the next test for a route handler that fails between tests" do
+    handling = Queue.new
+    first = run_test do |page|
+      page.route("**/up", ->(*) { handling.pop && raise("late") })
+      page.evaluate("void fetch('/up').catch(() => {})")
+      sleep 0.1
+    end
+    handling << true
+    sleep 0.1
+    expect([first, run_test { nil }].flat_map(&:server_errors)).to be_empty
+  end
+
+  it "does not blame a test for a response that its route handler reads too late" do
+    handling = Queue.new
+    result = run_test do |page|
+      page.route("**/up", lambda do |route, _|
+        response = route.fetch
+        handling << true
+        sleep 0.02 until page.closed?
+        response.text
+      end)
+      page.evaluate("void fetch('/up').catch(() => {})")
+      handling.pop
+      session.define_singleton_method(:replace_context) { super().tap { sleep 0.2 } }
+    end
+    expect(result.server_errors).to be_empty
   end
 
   it "does not blame a test for a route handler that outlives its page" do

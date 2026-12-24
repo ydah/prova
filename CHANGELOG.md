@@ -24,7 +24,7 @@
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
 - Report errors raised in Action Cable connections and channels
-- Fail the test when a `page.route`, `page.on` or WebSocket handler or an `expect_request` predicate raises, for example in an expectation, instead of only printing the error or waiting forever
+- Fail the test when a `page.route`, `page.on` or WebSocket handler or an `expect_request` predicate raises, for example in an expectation, instead of only printing the error or waiting forever. A handler that only failed silently before, such as one that reads the body of a redirect, now fails the test
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
