@@ -225,7 +225,10 @@ module Prova
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?
       @context.on("weberror", ->(event) { record(@page_errors, describe_error(event.error)) })
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
-      @context.on("page", method(:watch_handlers))
+      @context.on("page", lambda do |page|
+        page.on("websocket", method(:watch_events))
+        watch_handlers(page)
+      end)
       watch_settings(@context)
       watch_handlers(@context)
       @page = nil
@@ -257,9 +260,8 @@ module Prova
     end
 
     # Playwright only prints an error from a route handler and leaves the request open.
-    # In other handlers, a failed expectation ends the thread that reads from the browser.
     def watch_handlers(target)
-      reporting = Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
+      reporting = remember_reporting
       mark = -> { @context_stale = true if @testing }
       target.define_singleton_method(:route) do |url, handler, **options|
         mark.call
@@ -268,13 +270,7 @@ module Prova
       target.define_singleton_method(:unroute) do |url, handler: nil|
         super(url, handler: handler && reporting[handler])
       end
-      %i[on once].each do |name|
-        target.define_singleton_method(name) do |event, handler|
-          mark.call
-          super(event, reporting[handler])
-        end
-      end
-      target.define_singleton_method(:off) { |event, handler| super(event, reporting[handler]) }
+      watch_events(target)
       exposing = method(:report_failures)
       %i[expose_function expose_binding].each do |name|
         target.define_singleton_method(name) do |function, handler|
@@ -282,6 +278,24 @@ module Prova
           super(function, exposing.call(handler))
         end
       end
+    end
+
+    # An error in an event handler ends the thread that reads from the browser.
+    def watch_events(target)
+      reporting = remember_reporting
+      mark = -> { @context_stale = true if @testing }
+      %i[on once].each do |name|
+        target.define_singleton_method(name) do |event, handler|
+          mark.call
+          super(event, reporting[handler])
+        end
+      end
+      target.define_singleton_method(:off) { |event, handler| super(event, reporting[handler]) }
+    end
+
+    # Playwright removes a handler by its identity.
+    def remember_reporting
+      Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
     end
 
     def report_errors(handler)

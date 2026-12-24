@@ -224,6 +224,22 @@ RSpec.describe Prova::Session do
     expect(result.server_errors.map(&:message)).to match([/expected: "Remove\?"/, "closed", %r{to end with "/other"}, /expected: "b"/])
   end
 
+  it "reports a failed expectation about a WebSocket message without blocking the page" do
+    connect = <<~JS
+      () => new Promise(resolve => {
+        const socket = new WebSocket(location.origin.replace("http", "ws") + "/cable", ["actioncable-v1-json"])
+        socket.onmessage = () => { socket.close(); resolve("received") }
+      })
+    JS
+    result = run_test do |page|
+      page.on("websocket", lambda do |socket|
+        socket.once("framereceived", ->(message) { expect(message.to_s).to include("goodbye") })
+      end)
+      expect(page.evaluate(connect)).to eq("received")
+    end
+    expect(result.server_errors.map(&:message)).to match([/to include "goodbye"/])
+  end
+
   it "does not blame a test for a route handler that outlives its page" do
     handling = Queue.new
     errors = Array.new(2) do |index|
