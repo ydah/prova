@@ -16,6 +16,8 @@ module Prova
 
       def call(env)
         @mutex.synchronize { @pending += 1 }
+        # The browser can hold a response from an earlier test.
+        %w[HTTP_IF_NONE_MATCH HTTP_IF_MODIFIED_SINCE].each { |name| env.delete(name) }
         @app.call(env)
       rescue StandardError, ScriptError => e
         record(e)
