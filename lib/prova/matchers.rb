@@ -44,6 +44,13 @@ module Prova
       private
 
       def run(actual, negated)
+        # These matchers hide the ones that RSpec derives, such as be_empty for an array.
+        predicate = "#{@method_name.delete_prefix("to_be_")}?"
+        if @method_name.start_with?("to_be_") && !actual.respond_to?(:_assertions) && actual.respond_to?(predicate)
+          @failure_message = "expected `#{actual.inspect}.#{predicate}` to be #{!negated}"
+          return !!actual.public_send(predicate, *@args, **@kwargs) != negated
+        end
+
         actual._assertions(Prova.config.expect_timeout, negated, nil).public_send(@method_name, *@args, **@kwargs)
         true
       rescue Playwright::AssertionError => e

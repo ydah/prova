@@ -58,4 +58,11 @@ RSpec.describe "Browser runtime", isolation: :context do
     HTML
     expect(root.locator("output").text_content).to eq("ready")
   end
+
+  it "leaves predicate matchers to values that are not elements" do
+    expect([]).to be_empty
+    expect([1]).not_to be_empty
+    expect { expect([1]).to be_empty }.to raise_error(RSpec::Expectations::ExpectationNotMetError, "expected `[1].empty?` to be true")
+    expect(mount("<p></p>").locator("p")).to be_empty
+  end
 end
