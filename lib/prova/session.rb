@@ -1,13 +1,26 @@
 # frozen_string_literal: true
 
 require "playwright"
+require "timeout"
 
 module Prova
   class Session
     # The client dismisses a dialog without a listener on the thread that reads from the browser.
     # That thread then waits forever for an answer that only it can read.
     Playwright::ChannelOwners::BrowserContext.prepend(Module.new do
-      private def on_dialog(dialog) = Thread.new { super }
+      private def on_dialog(dialog)
+        Thread.new do
+          super
+        rescue Playwright::Error
+          # The page closed the dialog first.
+        ensure
+          emit("prova_dialog", dialog)
+        end
+      end
+    end)
+    # Finish the handlers of the page before "prova_dialog", too.
+    Playwright::ChannelOwners::Page.prepend(Module.new do
+      private def perform_event_emitter_callback(event, callback, args) = event == "dialog" ? callback.call(*args) : super
     end)
 
     HARNESS_PATH = "/__prova__/harness"
@@ -21,6 +34,8 @@ module Prova
       set_offline set_storage_state storage_state=
     ].freeze
     VIEWPORT_METHODS = %i[set_viewport_size viewport_size=].freeze
+    # In seconds. An endless loop, or a dialog that opens during a navigation, can block a page for good.
+    RESET_TIMEOUT = 10
     # The values of a new context. Without them, a browser follows the operating system.
     MEDIA = { colorScheme: "light", contrast: "no-preference", forcedColors: "none", reducedMotion: "no-preference" }.freeze
 
@@ -109,7 +124,6 @@ module Prova
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       @test = Object.new
-      @finishing = @resetting = false
       start
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
@@ -123,7 +137,7 @@ module Prova
       result = Result.new(js_errors: [], server_errors: [], artifacts: [])
       return result unless @started
 
-      # A dialog that its handler did not answer blocks the page. More can open from here on.
+      # A dialog that the test did not answer blocks the page. More can open from here on.
       @finishing = true
       @dialogs.each { |dialog| release(dialog) }
       @dialogs = []
@@ -145,7 +159,7 @@ module Prova
       stop
       result
     ensure
-      @testing = false
+      @testing = @finishing = @resetting = false
       @test = nil
       @lock.synchronize { @console.clear }
       MountRegistry.clear
@@ -184,7 +198,7 @@ module Prova
     def clear_page
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
-      state = @page&.evaluate("() => window.__prova__?.reset()")
+      state = Timeout.timeout(RESET_TIMEOUT) { @page&.evaluate("() => window.__prova__?.reset()") }
       @resetting = true
       remove_listeners
       case state || ("changed" if @resized || @media_changed || @personal || @page&.workers&.any?)
@@ -192,6 +206,9 @@ module Prova
       when "leftovers" then @context_stale = true
       when "changed" then @isolation == :none ? @context_stale = true : reload_page
       end
+    rescue Timeout::Error
+      warn "[prova] The page did not respond after #{@test_name.inspect}. The next test opens another."
+      close_page
     rescue Playwright::Error
       # The navigation committed before the reset finished.
       close_page
@@ -199,11 +216,11 @@ module Prova
 
     # Listeners on popups went with their pages.
     def remove_listeners
-      @context_stale = true if @running.any?
-      return if @context_stale
-
       @listeners.each { |target, event, handler| target.off(event, handler) if target.equal?(@page) || target.equal?(@context) }
       @listeners = []
+      # A new context would lose the listeners from outside of the test, so let the handlers finish.
+      50.times { @running.any? ? sleep(0.01) : break }
+      @context_stale = true if @running.any?
     end
 
     # Much faster than opening a page in a new context.
@@ -248,6 +265,10 @@ module Prova
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?
       @context.on("weberror", ->(event) { record(@page_errors, describe_error(event.error)) })
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
+      @context.on("prova_dialog", lambda do |dialog|
+        @dialogs += [dialog]
+        release(dialog) if @finishing
+      end)
       @context.on("page", lambda do |page|
         %w[websocket worker].each { |event| page.on(event, method(:watch_events)) }
         watch_handlers(page)
@@ -345,9 +366,9 @@ module Prova
     end
 
     def report_errors(handler)
+      running = @testing ? @running : []
       lambda do |*args|
         test = @test
-        running = @running
         running << args
         handler.call(*args)
       rescue Playwright::TargetClosedError, Playwright::AlreadyDisposedError
@@ -359,10 +380,6 @@ module Prova
         # The thread that reads from the browser can run the handler, so it must not wait for an answer.
         Thread.new { release(args.first) }
       ensure
-        if args.first.is_a?(Playwright::Dialog)
-          @dialogs += [args.first]
-          Thread.new { release(args.first) } if @finishing
-        end
         running.delete_if { |other| other.equal?(args) }
       end
     end

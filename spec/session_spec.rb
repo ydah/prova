@@ -356,6 +356,51 @@ RSpec.describe Prova::Session do
     expect(opened.pop(timeout: 5)).to eq("During the reset?")
   end
 
+  it "closes a dialog that the test waited for but did not answer" do
+    run_test { |page| page.expect_event("dialog") { page.evaluate("void setTimeout(() => confirm('Open?'))") } }
+    run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
+  end
+
+  it "opens another page after a test whose page stops responding" do
+    stub_const("Prova::Session::RESET_TIMEOUT", 1)
+    expect do
+      run_test { |page| page.evaluate("void setTimeout(() => { while (true); })") }
+    end.to output(/did not respond/).to_stderr
+    run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
+  end
+
+  it "leaves a dialog that opens between tests to its handler" do
+    run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
+    dialogs = Queue.new
+    session.page.on("dialog", ->(dialog) { dialogs << dialog })
+    session.page.evaluate("void setTimeout(() => { window.answer = confirm('Open?') })")
+    dialog = dialogs.pop
+    sleep 0.05
+    dialog.accept
+    expect(session.page.evaluate("window.answer")).to be(true)
+  end
+
+  it "keeps listeners from outside of a test when a handler is still running" do
+    session.start
+    session.page.on("dialog", ->(dialog) { dialog.accept.then { sleep 0.05 } })
+    2.times do
+      result = run_test do |page|
+        page.on("response", ->(_) { sleep 0.05 })
+        page.evaluate("fetch('/up').then((response) => response.text())")
+        expect(page.evaluate("confirm('Sure?')")).to be(true)
+      end
+      expect(result.server_errors).to be_empty
+    end
+  end
+
+  it "does not call a close handler for a page that Prova closes" do
+    result = run_test do |page|
+      page.default_timeout = 1_000
+      page.on("close", ->(_) { raise "closed" })
+    end
+    expect(result.server_errors).to be_empty
+  end
+
   it "reports a Playwright error from a handler that finishes while the test ends" do
     result = run_test do |page|
       page.on("dialog", ->(dialog) { 2.times { dialog.accept } })
