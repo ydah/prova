@@ -300,6 +300,8 @@ as <code>mask</code> and <code>style</code>, go to Playwright's screenshot metho
 <pre><code class="language-ruby">expect(button).to match_screenshot(&quot;save&quot;, max_diff_pixels: 20)
 expect(card).to match_screenshot(&quot;card&quot;, mask: [card.locator(&quot;time&quot;)])
 </code></pre>
+<p>A mask covers the box of the element, and the width of that box follows its
+text. If the text changes, give the element a fixed width.</p>
 <h2 id="watch">Rerun tests on save</h2>
 <p>Run <code>bin/prova watch</code> in your application directory on a system with
 <code>fork</code>. It preloads Rails in the test environment and runs each suite in a

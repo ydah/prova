@@ -289,6 +289,9 @@ expect(button).to match_screenshot("save", max_diff_pixels: 20)
 expect(card).to match_screenshot("card", mask: [card.locator("time")])
 ```
 
+A mask covers the box of the element, and the width of that box follows its
+text. If the text changes, give the element a fixed width.
+
 ## Rerun tests on save
 
 Run `bin/prova watch` in your application directory on a system with
