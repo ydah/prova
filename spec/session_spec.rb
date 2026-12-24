@@ -166,6 +166,25 @@ RSpec.describe Prova::Session do
     expect(session.page.equal?(first)).to be(config.browser != :firefox)
   end
 
+  [{}, { colorScheme: "dark", reducedMotion: "reduce" }].each do |options|
+    it "restores emulated media without opening a page, given the context options #{options}" do
+      config.context_options = options
+      queries = ["(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)", "(forced-colors: active)", "(prefers-contrast: more)", "print"]
+      media = "(queries) => queries.map(query => matchMedia(query).matches)"
+      before = nil
+      first = run_test { |page| before = page.evaluate(media, arg: queries) } && session.page
+      run_test do |page|
+        page.emulate_media(colorScheme: options.empty? ? "dark" : "light", reducedMotion: options.empty? ? "reduce" : "no-preference",
+                           forcedColors: "active", contrast: "more")
+        expect(page.evaluate(media, arg: queries)).to eq([options.empty?, options.empty?, true, true, false])
+        # Firefox always prints in the light scheme.
+        page.emulate_media(media: "print")
+      end
+      run_test { |page| expect(page.evaluate(media, arg: queries)).to eq(before) }
+      expect(session.page).to equal(first)
+    end
+  end
+
   it "starts on the harness after a test that visits another page" do
     run_test { |page| page.goto("/profile") }
     run_test { |page| expect(page.url).to end_with("/__prova__/harness") }

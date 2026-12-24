@@ -191,9 +191,9 @@ Each test process owns a browser session. Use process-based parallelism.
 Prova clears the mounted DOM, cookies and local and session storage after
 each test. Timers, event listeners, module state, styles added to the
 document head and the mouse position can survive page reuse.
-Popups close after each test. If a test changes the viewport or the
-page outside `#prova-root`, or leaves a WebSocket open, Prova loads the page again.
-If a test changes routes, the clock, emulated media or other page settings,
+Popups close after each test. If a test changes the viewport,
+emulated media or the page outside `#prova-root`, or leaves a WebSocket open, Prova loads the page again.
+If a test changes routes, the clock or other page settings,
 changes the viewport in Firefox, holds down a key, or stores data in IndexedDB or a cache, the next
 test starts in a new browser context. Set isolation to `none` to keep them.
 
