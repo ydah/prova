@@ -325,13 +325,35 @@ RSpec.describe Prova::Session do
     run_test { |page| expect(page.evaluate("confirm('Next?')")).to be(false) }
   end
 
+  it "does not block when a dialog opens after its listener is gone" do
+    opening = "(delay) => void setTimeout(() => { confirm('First?'); setTimeout(() => confirm('Second?'), delay) })"
+    accept = ->(dialog) { dialog.accept || true }
+    30.times do
+      run_test do |page|
+        page.expect_event("dialog", predicate: accept) { page.evaluate(opening, arg: rand * 3) }
+        page.on("dialog", accept)
+        page.evaluate(opening, arg: rand * 3)
+        page.off("dialog", accept)
+        expect(page.evaluate("1 + 1")).to eq(2)
+      end
+    end
+  end
+
   it "closes a dialog that no handler answered" do
+    opened = Queue.new
+    ignore = ->(dialog) { opened << dialog.message }
     run_test do |page|
-      page.on("dialog", ->(dialog) { dialog.message })
-      page.evaluate("void setTimeout(() => confirm('Open?'))")
-      sleep 0.1
+      page.on("dialog", ignore)
+      page.evaluate("void setTimeout(() => confirm('Before the reset?'), 100)")
+      opened.pop
+    end
+    run_test do |page|
+      page.on("dialog", ignore)
+      session.mount("<p>x</p>")
+      page.evaluate("void new MutationObserver(() => confirm('During the reset?')).observe(document.querySelector('#prova-root'), { childList: true })")
     end
     run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
+    expect(opened.pop(timeout: 5)).to eq("During the reset?")
   end
 
   it "reports a Playwright error from a handler that finishes while the test ends" do
@@ -370,14 +392,15 @@ RSpec.describe Prova::Session do
   it "removes a listener added with once after the first event or the test" do
     messages = []
     accept = ->(dialog) { messages << dialog.message && dialog.accept }
-    Array.new(2) do |index|
+    pages = Array.new(2) do |index|
       run_test do |page|
         page.once("dialog", accept) if index.zero?
         expect(page.evaluate("[confirm('a'), confirm('b')]")).to eq([index.zero?, false])
         page.once("dialog", accept) if index.zero?
-      end
+      end && session.page
     end
     expect(messages).to eq(["a"])
+    expect(pages.uniq.size).to eq(1)
   end
 
   it "keeps event listeners that were added outside of a test" do

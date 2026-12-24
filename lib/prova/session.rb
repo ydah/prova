@@ -4,6 +4,12 @@ require "playwright"
 
 module Prova
   class Session
+    # The client dismisses a dialog without a listener on the thread that reads from the browser.
+    # That thread then waits forever for an answer that only it can read.
+    Playwright::ChannelOwners::BrowserContext.prepend(Module.new do
+      private def on_dialog(dialog) = Thread.new { super }
+    end)
+
     HARNESS_PATH = "/__prova__/harness"
     ROOT = "#prova-root"
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
@@ -103,7 +109,7 @@ module Prova
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       @test = Object.new
-      @resetting = false
+      @finishing = @resetting = false
       start
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
@@ -117,7 +123,8 @@ module Prova
       result = Result.new(js_errors: [], server_errors: [], artifacts: [])
       return result unless @started
 
-      # A dialog that its handler did not answer blocks the page.
+      # A dialog that its handler did not answer blocks the page. More can open from here on.
+      @finishing = true
       @dialogs.each { |dialog| release(dialog) }
       @dialogs = []
       close_page if @page&.closed?
@@ -192,8 +199,7 @@ module Prova
 
     # Listeners on popups went with their pages.
     def remove_listeners
-      # The client blocks forever if a dialog arrives just after its listener is removed.
-      @context_stale = true if @running.any? || @listeners.any? { |_, event, _| event.to_s == "dialog" }
+      @context_stale = true if @running.any?
       return if @context_stale
 
       @listeners.each { |target, event, handler| target.off(event, handler) if target.equal?(@page) || target.equal?(@context) }
@@ -353,7 +359,10 @@ module Prova
         # The thread that reads from the browser can run the handler, so it must not wait for an answer.
         Thread.new { release(args.first) }
       ensure
-        @dialogs += [args.first] if args.first.is_a?(Playwright::Dialog)
+        if args.first.is_a?(Playwright::Dialog)
+          @dialogs += [args.first]
+          Thread.new { release(args.first) } if @finishing
+        end
         running.delete_if { |other| other.equal?(args) }
       end
     end

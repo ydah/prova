@@ -28,7 +28,7 @@
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
-- Dismiss a second dialog after `page.once("dialog", ...)`, and one that its handler did not answer, instead of waiting forever
+- Dismiss a dialog that opens after its listener is gone, or that its handler did not answer, instead of waiting forever
 - Answer requests in full instead of with `304 Not Modified` when Firefox cached the response in an earlier test
 - Skip failure artifacts for skipped Minitest tests
 - Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test
