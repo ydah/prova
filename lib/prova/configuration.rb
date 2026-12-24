@@ -53,6 +53,8 @@ module Prova
 
     def launch_options
       options = { headless: headless, args: launch_args }
+      # Playwright compares two frames before each click. In Chromium, a shorter interval lets it click a moving element.
+      options[:firefoxUserPrefs] = { "layout.frame_rate" => 240 } if browser == :firefox
       options[:channel] = channel if channel
       options[:executablePath] = executable_path if executable_path
       options

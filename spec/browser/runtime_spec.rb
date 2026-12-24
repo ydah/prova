@@ -58,4 +58,15 @@ RSpec.describe "Browser runtime", isolation: :context do
     HTML
     expect(root.locator("output").text_content).to eq("ready")
   end
+
+  it "clicks an element after its animation ends" do
+    moving = [60, 90, 120, 150, 180].map do |duration|
+      root = mount(<<~HTML)
+        <style>@keyframes enter { from { transform: translateX(300px) } }</style>
+        <button style="animation: enter #{duration}ms ease-out" onclick="this.value = this.getAnimations().length">Save</button>
+      HTML
+      root.get_by_role("button").tap(&:click).get_attribute("value")
+    end
+    expect(moving).to all(eq("0"))
+  end
 end

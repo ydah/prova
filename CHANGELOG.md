@@ -10,6 +10,7 @@
 - Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
 - Keep the browser page after a test that uses Turbo Streams, `page.on` or `page.once`, or changes the viewport or emulated media, so that the next test starts sooner
+- Click sooner in Firefox by drawing more frames per second
 - Start another browser if the previous one exits, instead of failing every remaining test
 - Warn when a Turbo Frame in a mounted component does not load
 - Warn once per run when `window.Stimulus` is missing
