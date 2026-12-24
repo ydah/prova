@@ -8,6 +8,11 @@ Gem::Specification.new do |spec|
   spec.authors = ["Yudai Takada"]
   spec.email = ["t.yudai92@gmail.com"]
   spec.summary = "Test Rails components in a real browser with RSpec or Minitest"
+  spec.homepage = "https://ydah.github.io/prova/"
+  spec.metadata = {
+    "source_code_uri" => "https://github.com/ydah/prova",
+    "changelog_uri" => "https://github.com/ydah/prova/blob/master/CHANGELOG.md"
+  }
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
   spec.files = Dir["exe/prova", "lib/**/*", "README.md", "CHANGELOG.md", "LICENSE.txt"]
