@@ -304,27 +304,80 @@ RSpec.describe Prova::Session do
   it "removes event listeners without opening a page" do
     events = []
     first = run_test do |page|
-      page.on("dialog", ->(dialog) { events << dialog.message && dialog.accept })
+      page.on("console", ->(message) { events << message.text })
+      page.once("console", ->(message) { events << message.text })
       page.context.on("request", ->(request) { events << URI(request.url).path })
-      expect(page.evaluate("fetch('/up').then(() => confirm('first'))")).to be(true)
+      page.evaluate("fetch('/up').then(() => console.log('first'))")
     end && session.page
-    run_test { |page| expect(page.evaluate("fetch('/up').then(() => confirm('second'))")).to be(false) }
-    expect(events).to eq(%w[/up first])
+    run_test { |page| page.evaluate("fetch('/up').then(() => console.log('second'))") }
+    expect(events).to eq(%w[/up first first])
     expect(session.page).to equal(first)
+  end
+
+  it "does not block when a dialog opens as the test ends" do
+    errors = Array.new(60) do
+      run_test do |page|
+        page.on("dialog", ->(dialog) { dialog.accept })
+        page.evaluate("(delay) => void setTimeout(() => confirm('Late?'), delay)", arg: rand * 12)
+      end.server_errors
+    end
+    expect(errors).to all(be_empty)
+    run_test { |page| expect(page.evaluate("confirm('Next?')")).to be(false) }
+  end
+
+  it "closes a dialog that no handler answered" do
+    run_test do |page|
+      page.on("dialog", ->(dialog) { dialog.message })
+      page.evaluate("void setTimeout(() => confirm('Open?'))")
+      sleep 0.1
+    end
+    run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
+  end
+
+  it "reports a Playwright error from a handler that finishes while the test ends" do
+    result = run_test do |page|
+      page.on("dialog", ->(dialog) { 2.times { dialog.accept } })
+      page.evaluate("confirm('Sure?')")
+    end
+    expect(result.server_errors.map(&:message)).to match([/already handled/])
+  end
+
+  it "does not let a running handler or a worker reach the next test" do
+    release = Queue.new
+    run_test do |page|
+      page.on("response", ->(_) { release.pop && page.evaluate("document.title = 'late'") })
+      page.evaluate("fetch('/up').then(response => response.text())")
+    end
+    run_test do |page|
+      release << true
+      sleep 0.2
+      expect(page.title).to eq("")
+      page.expect_worker { page.evaluate("void new Worker(URL.createObjectURL(new Blob(['1'])))") }
+    end
+    run_test { |page| expect(page.workers).to be_empty }
+  end
+
+  it "answers a conditional request that the page sends itself" do
+    status = nil
+    run_test do |page|
+      status = page.evaluate(<<~JS)
+        fetch("/up").then(({ headers }) => fetch("/up", { headers: { "If-None-Match": headers.get("etag") } })).then(({ status }) => status)
+      JS
+    end
+    expect(status).to eq(304)
   end
 
   it "removes a listener added with once after the first event or the test" do
     messages = []
     accept = ->(dialog) { messages << dialog.message && dialog.accept }
-    pages = Array.new(2) do |index|
+    Array.new(2) do |index|
       run_test do |page|
         page.once("dialog", accept) if index.zero?
         expect(page.evaluate("[confirm('a'), confirm('b')]")).to eq([index.zero?, false])
         page.once("dialog", accept) if index.zero?
-      end && session.page
+      end
     end
     expect(messages).to eq(["a"])
-    expect(pages.uniq.size).to eq(1)
   end
 
   it "keeps event listeners that were added outside of a test" do

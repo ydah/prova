@@ -117,6 +117,9 @@ module Prova
       result = Result.new(js_errors: [], server_errors: [], artifacts: [])
       return result unless @started
 
+      # A dialog that its handler did not answer blocks the page.
+      @dialogs.each { |dialog| release(dialog) }
+      @dialogs = []
       close_page if @page&.closed?
       collect_errors(result)
       result.artifacts.concat(capture_failure(@test_name)) if failed || result.failed?(config)
@@ -160,7 +163,6 @@ module Prova
     end
 
     def reset_page(result)
-      @resetting = true
       measure(:reset) do
         (@context.pages - [@page]).each(&:close)
         clear_page
@@ -176,8 +178,9 @@ module Prova
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
       state = @page&.evaluate("() => window.__prova__?.reset()")
+      @resetting = true
       remove_listeners
-      case state || ("changed" if @resized || @media_changed || @personal)
+      case state || ("changed" if @resized || @media_changed || @personal || @page&.workers&.any?)
       when "leaving" then close_page
       when "leftovers" then @context_stale = true
       when "changed" then @isolation == :none ? @context_stale = true : reload_page
@@ -189,6 +192,10 @@ module Prova
 
     # Listeners on popups went with their pages.
     def remove_listeners
+      # The client blocks forever if a dialog arrives just after its listener is removed.
+      @context_stale = true if @running.any? || @listeners.any? { |_, event, _| event.to_s == "dialog" }
+      return if @context_stale
+
       @listeners.each { |target, event, handler| target.off(event, handler) if target.equal?(@page) || target.equal?(@context) }
       @listeners = []
     end
@@ -248,6 +255,8 @@ module Prova
       @context.define_singleton_method(:new_cdp_session) { |page| super(page).tap(&watch) }
       @page = nil
       @listeners = []
+      @dialogs = []
+      @running = []
       @resized = @media_changed = false
       # A reset clears the cookies and storage that came with the context.
       @context_stale = config.context_options.key?(:storageState)
@@ -332,6 +341,8 @@ module Prova
     def report_errors(handler)
       lambda do |*args|
         test = @test
+        running = @running
+        running << args
         handler.call(*args)
       rescue Playwright::TargetClosedError, Playwright::AlreadyDisposedError
         # The test ended first.
@@ -341,6 +352,9 @@ module Prova
         @server&.record_error(e) if test && test.equal?(@test) && !interrupted
         # The thread that reads from the browser can run the handler, so it must not wait for an answer.
         Thread.new { release(args.first) }
+      ensure
+        @dialogs += [args.first] if args.first.is_a?(Playwright::Dialog)
+        running.delete_if { |other| other.equal?(args) }
       end
     end
 
