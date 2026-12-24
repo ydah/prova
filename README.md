@@ -235,7 +235,7 @@ Prova warns and returns the locator. It also warns if a Turbo Frame does not loa
 ## Debug failures
 
 Uncaught JavaScript errors fail the test. Server exceptions propagate with
-their Ruby backtraces. Look in `tmp/prova` for `failure.png`, `dom.html` and
+their Ruby backtraces, also from Action Cable. Errors in a `stream_from` block only reach the Rails log. Look in `tmp/prova` for `failure.png`, `dom.html` and
 `console.log`.
 Set `PROVA_TRACE=retain_on_failure` to keep Playwright traces for failures or
 `PROVA_TRACE=on` for every test. Traces and screenshots may contain test data.
@@ -317,7 +317,7 @@ PROVA_BROWSER=webkit bundle exec rake
 ```
 
 The test suite boots a Rails app in `spec/dummy` with in-memory SQLite.
-It also runs five deliberately failing examples in a subprocess to check
+It also runs seven deliberately failing examples in a subprocess to check
 the messages and artifacts. Prova calls the Ruby client's internal
 `_assertions` API. Check both assertion adapters when upgrading Playwright.
 

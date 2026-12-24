@@ -7,6 +7,7 @@ class GreetingChannel < ApplicationCable::Channel
   end
 
   def unsubscribed
+    raise "boom on close" if name == "boom_on_close"
     return unless name == "writer"
 
     sleep 0.05

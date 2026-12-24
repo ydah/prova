@@ -4,6 +4,7 @@ module ApplicationCable
 
     def connect
       self.name = cookies.signed[:name] || "guest"
+      raise "boom from connect" if name == "boom_on_connect"
     end
   end
 end

@@ -23,7 +23,7 @@
 - Save the browser console as `console.log` when a test fails
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
-- Report errors raised in Action Cable channels
+- Report errors raised in Action Cable connections and channels
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application

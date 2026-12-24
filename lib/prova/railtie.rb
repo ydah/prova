@@ -17,6 +17,11 @@ module Prova
             Prova.record_server_error(error) unless own
           end
         end
+
+        # A worker calls this method for errors outside of commands, such as those in connect or a periodic timer.
+        %i[action_cable_connection action_cable_channel].each do |name|
+          ActiveSupport.on_load(name) { def handle_exception = Prova.record_server_error($!) }
+        end
       end
     end
   end
