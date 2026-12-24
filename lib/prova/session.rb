@@ -10,7 +10,7 @@ module Prova
     # Page and context methods whose effects outlive a reload.
     STICKY_METHODS = %i[
       add_init_script add_locator_handler clock default_navigation_timeout= default_timeout= expose_binding
-      expose_function extra_http_headers= geolocation= grant_permissions new_cdp_session offline= on once route
+      expose_function extra_http_headers= geolocation= grant_permissions new_cdp_session offline= on once
       route_from_har route_web_socket set_default_navigation_timeout set_default_timeout set_extra_http_headers set_geolocation
       set_offline set_storage_state storage_state=
     ].freeze
@@ -102,6 +102,7 @@ module Prova
 
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
+      @test = Object.new
       start
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
@@ -225,6 +226,7 @@ module Prova
       @context.on("weberror", ->(event) { record(@page_errors, describe_error(event.error)) })
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
       watch_settings(@context)
+      watch_routes(@context)
       @page = nil
       @resized = @media_changed = false
       # A reset clears the cookies and storage that came with the context.
@@ -253,6 +255,35 @@ module Prova
       end
     end
 
+    # Playwright only prints an error from a route handler and leaves the request open.
+    def watch_routes(target)
+      reporting = Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
+      mark = -> { @context_stale = true if @testing }
+      target.define_singleton_method(:route) do |url, handler, **options|
+        mark.call
+        super(url, reporting[handler], **options)
+      end
+      target.define_singleton_method(:unroute) do |url, handler: nil|
+        super(url, handler: handler && reporting[handler])
+      end
+    end
+
+    def report_errors(handler)
+      lambda do |route, request|
+        test = @test
+        handler.call(route, request)
+      rescue Playwright::TargetClosedError
+        # The test ended first.
+      rescue Exception => e # Failed expectations are not StandardErrors.
+        @server&.record_error(e) if test.equal?(@test)
+        begin
+          route.abort
+        rescue Playwright::Error
+          # The handler had already answered.
+        end
+      end
+    end
+
     def mark_resized
       # Firefox does not restore window.screen, and context options can set a size of their own.
       restorable = config.browser != :firefox && config.viewport && !config.context_options.keys.intersect?(%i[noViewport screen viewport])
@@ -268,6 +299,7 @@ module Prova
     def open_page
       page = @context.new_page
       watch_settings(page)
+      watch_routes(page)
       watch_settings(page, VIEWPORT_METHODS, mark: -> { mark_resized if @testing })
       watch_settings(page, %i[emulate_media], mark: -> { @media_changed = true if @testing })
       watch_held_inputs(page)

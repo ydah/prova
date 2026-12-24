@@ -185,6 +185,33 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "reports a failed expectation in a route handler and ends the request" do
+    handler = lambda do |route, request|
+      expect(request.method).to eq("POST")
+      route.fulfill(body: "ok")
+    end
+    fetch = "(method) => fetch('/up', { method }).then(response => response.text(), () => 'aborted')"
+    result = run_test do |page|
+      page.route("**/up", handler)
+      expect(page.evaluate(fetch, arg: "POST")).to eq("ok")
+      expect(page.evaluate(fetch, arg: "GET")).to eq("aborted")
+      page.unroute("**/up", handler: handler)
+      expect(page.evaluate(fetch, arg: "GET")).to include("<html>")
+    end
+    expect(result.server_errors.map(&:message)).to match([/expected: "POST"/])
+  end
+
+  it "does not blame a test for a route handler that outlives its page" do
+    handling = Queue.new
+    errors = Array.new(2) do |index|
+      run_test do |page|
+        page.context.route("**/up", ->(route, _) { handling.pop && route.fulfill(body: "late") }) if index.zero?
+        page.evaluate("void fetch('/up')") if index.zero?
+      end.server_errors.tap { handling << true && sleep(0.1) }
+    end
+    expect(errors).to eq([[], []])
+  end
+
   it "starts on the harness after a test that visits another page" do
     run_test { |page| page.goto("/profile") }
     run_test { |page| expect(page.url).to end_with("/__prova__/harness") }

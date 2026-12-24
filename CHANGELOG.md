@@ -24,6 +24,7 @@
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
 - Report errors raised in Action Cable connections and channels
+- Fail the test when a `page.route` handler raises, for example in an expectation, instead of only printing the error
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
