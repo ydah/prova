@@ -10,6 +10,12 @@ module Prova
 
     def be_accessible(**options) = Accessibility.new(**options)
 
+    def self.assert(target, timeout, negated, name, *args, **kwargs)
+      # The client takes the value of an attribute only as a keyword.
+      *args, kwargs[:value] = args if name.end_with?("to_have_attribute") && args.length == 2
+      target._assertions(timeout, negated, nil).public_send(name, *args, **kwargs)
+    end
+
     # RSpec evaluates the parts of a compound matcher again to build its failure message.
     # Repeat a failure instead of waiting for the element once more.
     module RememberFailure
@@ -28,10 +34,6 @@ module Prova
         @method_name = method_name
         @args = args
         @kwargs = kwargs
-        if method_name == "to_have_attribute" && args.length == 2 && !kwargs.key?(:value)
-          @args = [args.first]
-          @kwargs = kwargs.merge(value: args.last)
-        end
       end
 
       def matches?(actual) = run(actual, false)
@@ -51,7 +53,7 @@ module Prova
           return !!actual.public_send(predicate, *@args, **@kwargs) != negated
         end
 
-        actual._assertions(Prova.config.expect_timeout, negated, nil).public_send(@method_name, *@args, **@kwargs)
+        Matchers.assert(actual, Prova.config.expect_timeout, negated, @method_name, *@args, **@kwargs)
         true
       rescue Playwright::AssertionError => e
         @failure_message = e.message

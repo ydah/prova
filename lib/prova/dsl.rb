@@ -77,11 +77,11 @@ module Prova
       @test_case.assert screenshot.matches?(@target), screenshot.failure_message
     end
 
-    def method_missing(name, ...)
+    def method_missing(name, *args, **kwargs)
       return super unless assertion?(name)
 
       @test_case.assertions += 1 if @test_case.respond_to?(:assertions=)
-      @target._assertions(@timeout, false, nil).public_send(name, ...)
+      Matchers.assert(@target, @timeout, false, name, *args, **kwargs)
       self
     rescue Playwright::AssertionError => e
       raise unless minitest?

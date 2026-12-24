@@ -24,6 +24,14 @@ class CounterComponentBrowserTest < Prova::TestCase
     assert_includes error.message, "button-name"
   end
 
+  test "checks an attribute with its value" do
+    link = mount('<a href="/up">up</a>').get_by_role("link")
+
+    expect_element(link).to_have_attribute("href", "/up").not_to_have_attribute("href", "/down")
+    expect_element(link, timeout: 100).to_have_attribute("href", value: "/up")
+    assert_raises(Minitest::Assertion) { expect_element(link, timeout: 100).to_have_attribute("href", "/down") }
+  end
+
   test "CSS で隠れている本文は見えない" do
     disclosure = mount(DisclosureComponent.new(summary: "詳細")) { "本文です" }
 

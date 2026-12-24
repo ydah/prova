@@ -35,6 +35,7 @@
 - Dismiss a dialog that opens after its listener is gone, or that the test did not answer, instead of waiting forever
 - Open another page after a test whose page stops responding, for example in an endless loop, instead of waiting forever
 - Connect to the browser again after a test whose handler blocks the connection, which takes about 12 seconds, instead of waiting forever
+- Accept the value of an attribute as the second argument of `to_have_attribute` in Minitest, as in RSpec
 - Accept values such as arrays in `be_empty` and other predicate matchers in browser tests, instead of raising `NoMethodError`
 - Answer requests in full instead of with `304 Not Modified` when Firefox cached the response in an earlier test
 - Skip failure artifacts for skipped Minitest tests
