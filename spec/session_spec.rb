@@ -347,8 +347,8 @@ RSpec.describe Prova::Session do
       page.evaluate("void setTimeout(() => confirm('Before the reset?'), 100)")
       opened.pop
     end
+    session.page.on("dialog", ignore)
     run_test do |page|
-      page.on("dialog", ignore)
       session.mount("<p>x</p>")
       page.evaluate("void new MutationObserver(() => confirm('During the reset?')).observe(document.querySelector('#prova-root'), { childList: true })")
     end
@@ -369,6 +369,78 @@ RSpec.describe Prova::Session do
     run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
   end
 
+  it "connects again after a test whose handler blocks the client" do
+    stub_const("Prova::Session::RESET_TIMEOUT", 1)
+    expect do
+      run_test(failed: true) do |page|
+        page.on("console", ->(message) { message.args.map(&:json_value) })
+        page.evaluate("void setTimeout(() => console.log('x', 1))")
+        sleep 0.2
+      end
+    end.to output(/did not respond/).to_stderr
+    run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
+  end
+
+  it "lets a running handler see the page before the reset" do
+    results = Array.new(5) do
+      run_test do |page|
+        session.mount("<p>text</p>")
+        page.on("response", ->(response) { response.body && expect(page.locator("p").count).to(eq(1)) })
+        page.evaluate("fetch('/up').then((response) => response.text())")
+      end
+    end
+    expect(results.flat_map(&:server_errors)).to be_empty
+  end
+
+  it "reports a failed expectation in an exposed function to the test that exposed it" do
+    results = [0.1, 0.02, nil].map do |delay|
+      run_test do |page|
+        next page.evaluate("1 + 1") && sleep(0.2) unless delay
+
+        page.expose_function("slow", ->(*) { sleep(delay) && expect(delay).to(be_zero) })
+        page.evaluate("void slow().catch(() => {})")
+        sleep 0.05
+      end
+    end
+    expect(results.map { |result| result.server_errors.size }).to eq([1, 1, 0])
+  end
+
+  it "does not blame a test for a handler from an earlier one" do
+    config.settle_timeout = 10
+    # The handler of the second test starts after that of the first one.
+    [->(*) { sleep 0.4 }, ->(*) { expect(1).to eq(2) }].each do |handler|
+      run_test do |page|
+        page.expose_function("slow", handler)
+        page.evaluate("void slow().catch(() => {})")
+      end
+    end
+    expect(run_test { sleep 0.6 }.server_errors).to be_empty
+  end
+
+  it "calls handlers for events that arrive after the last step of a test" do
+    # Occupy the threads that the client runs handlers on.
+    busy = Array.new(30) { Concurrent::Promises.future { sleep 0.3 } }
+    results = Array.new(10) do
+      run_test do |page|
+        page.on("response", ->(_) { raise "late" })
+        page.on("request", ->(_) { raise "early" })
+        page.evaluate("void setTimeout(() => fetch('/up'))")
+      end
+    end
+    busy.each(&:wait)
+    expect(results.map { |result| result.server_errors.map(&:message).sort }).to all(eq(%w[early late]))
+  end
+
+  it "runs dialog handlers and waits side by side" do
+    run_test do |page|
+      gate = Queue.new
+      page.on("dialog", ->(dialog) { gate.pop && dialog.accept })
+      page.expect_event("dialog", timeout: 1_000) { page.evaluate("void setTimeout(() => { window.answer = confirm('Sure?') })") }
+      gate << true
+      page.wait_for_function("window.answer === true")
+    end
+  end
+
   it "leaves a dialog that opens between tests to its handler" do
     run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
     dialogs = Queue.new
@@ -385,7 +457,7 @@ RSpec.describe Prova::Session do
     session.page.on("dialog", ->(dialog) { dialog.accept.then { sleep 0.05 } })
     2.times do
       result = run_test do |page|
-        page.on("response", ->(_) { sleep 0.05 })
+        page.on("response", ->(_) { sleep 0.8 })
         page.evaluate("fetch('/up').then((response) => response.text())")
         expect(page.evaluate("confirm('Sure?')")).to be(true)
       end
@@ -411,10 +483,12 @@ RSpec.describe Prova::Session do
 
   it "does not let a running handler or a worker reach the next test" do
     release = Queue.new
-    run_test do |page|
-      page.on("response", ->(_) { release.pop && page.evaluate("document.title = 'late'") })
-      page.evaluate("fetch('/up').then(response => response.text())")
-    end
+    expect do
+      run_test do |page|
+        page.on("response", ->(_) { release.pop && page.evaluate("document.title = 'late'") })
+        page.evaluate("fetch('/up').then(response => response.text())")
+      end
+    end.to output(/handler is still running/).to_stderr
     run_test do |page|
       release << true
       sleep 0.2

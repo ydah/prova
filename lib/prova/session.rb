@@ -11,6 +11,7 @@ module Prova
       private def on_dialog(dialog)
         Thread.new do
           super
+          Thread.current[:prova_handlers]&.each(&:wait)
         rescue Playwright::Error
           # The page closed the dialog first.
         ensure
@@ -18,9 +19,16 @@ module Prova
         end
       end
     end)
-    # Finish the handlers of the page before "prova_dialog", too.
+    # The client runs the handlers of the page on other threads.
     Playwright::ChannelOwners::Page.prepend(Module.new do
-      private def perform_event_emitter_callback(event, callback, args) = event == "dialog" ? callback.call(*args) : super
+      private def perform_event_emitter_callback(event, callback, args)
+        super.tap do |future|
+          next unless future.is_a?(Concurrent::Promises::Future)
+
+          (Thread.current[:prova_handlers] ||= []) << future if event == "dialog"
+          emit("prova_handler", future)
+        end
+      end
     end)
 
     HARNESS_PATH = "/__prova__/harness"
@@ -137,21 +145,12 @@ module Prova
       result = Result.new(js_errors: [], server_errors: [], artifacts: [])
       return result unless @started
 
-      # A dialog that the test did not answer blocks the page. More can open from here on.
-      @finishing = true
-      @dialogs.each { |dialog| release(dialog) }
-      @dialogs = []
-      close_page if @page&.closed?
-      collect_errors(result)
-      result.artifacts.concat(capture_failure(@test_name)) if failed || result.failed?(config)
-
-      reset_page(result)
-      collect_errors(result)
-      stop_trace(result, failed: failed) if tracing?
-      if @context_stale && @isolation != :none
-        measure(:isolate) { replace_context }
-        collect_errors(result)
-      end
+      Timeout.timeout(3 * RESET_TIMEOUT) { finish(result, failed) }
+      result
+    rescue Timeout::Error
+      # A handler can block the thread that reads from the browser.
+      warn "[prova] The browser did not respond after #{@test_name.inspect}. The next test connects again."
+      stop
       result
     rescue Playwright::TargetClosedError
       # Browser#connected? stays true after a remote browser exits.
@@ -168,7 +167,7 @@ module Prova
     def stop
       steps = [-> { @context&.close }, -> { @browser&.close }, -> { @execution&.stop }, -> { @server&.stop }]
       steps.each do |step|
-        step.call
+        Timeout.timeout(RESET_TIMEOUT) { step.call }
       rescue StandardError => e
         warn "[prova] #{e.message}"
       end
@@ -177,6 +176,25 @@ module Prova
     end
 
     private
+
+    def finish(result, failed)
+      # A dialog that the test did not answer blocks the page. More can open from here on.
+      @finishing = true
+      @dialogs.each { |dialog| release(dialog) }
+      @dialogs = []
+      close_page if @page&.closed?
+      finish_handlers
+      collect_errors(result)
+      result.artifacts.concat(capture_failure(@test_name)) if failed || result.failed?(config)
+
+      reset_page(result)
+      collect_errors(result)
+      stop_trace(result, failed: failed) if tracing?
+      if @context_stale && @isolation != :none
+        measure(:isolate) { replace_context }
+        collect_errors(result)
+      end
+    end
 
     def collect_errors(result)
       result.server_errors.concat(@server.take_errors)
@@ -195,12 +213,25 @@ module Prova
       end
     end
 
+    # An event can arrive after the step that caused it.
+    def flush_events
+      evaluate_within(config.settle_timeout / 1000.0, "() => window.__prova__?.flush()")
+    rescue Timeout::Error, Playwright::Error
+      # The reset deals with a page that does not respond or that navigates.
+    end
+
+    # Timeout.timeout in finish_test can expire at the same time, and nested ones can then raise too late.
+    def evaluate_within(seconds, script)
+      thread = Thread.new { @page&.evaluate(script) }
+      thread.report_on_exception = false
+      thread.join(seconds) ? thread.value : raise(Timeout::Error)
+    end
+
     def clear_page
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
-      state = Timeout.timeout(RESET_TIMEOUT) { @page&.evaluate("() => window.__prova__?.reset()") }
+      state = evaluate_within(RESET_TIMEOUT, "() => window.__prova__?.reset()")
       @resetting = true
-      remove_listeners
       case state || ("changed" if @resized || @media_changed || @personal || @page&.workers&.any?)
       when "leaving" then close_page
       when "leftovers" then @context_stale = true
@@ -214,13 +245,22 @@ module Prova
       close_page
     end
 
-    # Listeners on popups went with their pages.
-    def remove_listeners
+    # The reset takes away what the handlers of the test work with.
+    def finish_handlers
+      flush_events if @listeners.any? || @context_stale
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (config.settle_timeout / 1000.0)
+      wait = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline && sleep(0.005) }
+      nil while @futures.any?(&:pending?) && wait.call
+      @futures.clear
+      # Listeners on popups go with their pages.
       @listeners.each { |target, event, handler| target.off(event, handler) if target.equal?(@page) || target.equal?(@context) }
       @listeners = []
-      # A new context would lose the listeners from outside of the test, so let the handlers finish.
-      50.times { @running.any? ? sleep(0.01) : break }
-      @context_stale = true if @running.any?
+      nil while @running.any? && wait.call
+      if @running.any?(&:first)
+        warn "[prova] A handler is still running after #{@test_name.inspect}. The next test opens another page, without earlier listeners."
+        @context_stale = true
+      end
+      @running.clear
     end
 
     # Much faster than opening a page in a new context.
@@ -271,6 +311,7 @@ module Prova
       end)
       @context.on("page", lambda do |page|
         %w[websocket worker].each { |event| page.on(event, method(:watch_events)) }
+        page.on("prova_handler", ->(future) { @futures << future })
         watch_handlers(page)
       end)
       watch_settings(@context)
@@ -284,6 +325,7 @@ module Prova
       @listeners = []
       @dialogs = []
       @running = []
+      @futures = []
       @resized = @media_changed = false
       # A reset clears the cookies and storage that came with the context.
       @context_stale = config.context_options.key?(:storageState)
@@ -366,11 +408,10 @@ module Prova
     end
 
     def report_errors(handler)
-      running = @testing ? @running : []
+      owner = handler_owner
       lambda do |*args|
-        test = @test
-        running << args
-        handler.call(*args)
+        test = owner || @test
+        run_handler(owner) { handler.call(*args) }
       rescue Playwright::TargetClosedError, Playwright::AlreadyDisposedError
         # The test ended first.
       rescue Exception => e # Failed expectations are not StandardErrors.
@@ -379,9 +420,18 @@ module Prova
         @server&.record_error(e) if test && test.equal?(@test) && !interrupted
         # The thread that reads from the browser can run the handler, so it must not wait for an answer.
         Thread.new { release(args.first) }
-      ensure
-        running.delete_if { |other| other.equal?(args) }
       end
+    end
+
+    # A handler can start after the test that added it, but it does not belong to the next one.
+    def handler_owner = (@test if @testing && @isolation != :none)
+
+    def run_handler(owner)
+      running = @running
+      running << (call = [owner])
+      yield
+    ensure
+      running.delete_if { |other| other.equal?(call) }
     end
 
     # The page waits for an answer to these.
@@ -396,9 +446,10 @@ module Prova
 
     # Playwright rejects the promise in the page, or the wait, for a StandardError. A test can want the former.
     def report_failures(handler, record: true)
+      owner = handler_owner
       lambda do |*args|
-        test = @test
-        handler.call(*args)
+        test = owner || @test
+        run_handler(owner) { handler.call(*args) }
       rescue StandardError
         raise
       rescue Exception => e

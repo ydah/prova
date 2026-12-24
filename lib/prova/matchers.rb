@@ -46,7 +46,7 @@ module Prova
       def run(actual, negated)
         # These matchers hide the ones that RSpec derives, such as be_empty for an array.
         predicate = "#{@method_name.delete_prefix("to_be_")}?"
-        if @method_name.start_with?("to_be_") && !actual.respond_to?(:_assertions) && actual.respond_to?(predicate)
+        if @method_name.start_with?("to_be_") && !actual.respond_to?(:_assertions)
           @failure_message = "expected `#{actual.inspect}.#{predicate}` to be #{!negated}"
           return !!actual.public_send(predicate, *@args, **@kwargs) != negated
         end
