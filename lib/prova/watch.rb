@@ -8,6 +8,8 @@ module Prova
   class Watch
     RESTART = %r{\A(?:config/|lib/|Gemfile\.lock\z)}
     TESTS = "{spec/browser/**/*_spec.rb,test/browser/**/*_test.rb}"
+    # Helpers, factories and fixtures affect browser tests. Other tests do not.
+    SHARED = %r{(?:spec|test)/(?!.*_(?:spec|test)\.rb\z).*\.(?:rb|ya?ml)\z}
 
     def targets(changes = [])
       return :restart if changes.any?(RESTART)
@@ -35,7 +37,7 @@ module Prova
 
       events = Queue.new
       listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/},
-                           only: %r{\A(?:app/|spec/browser/|test/browser/|config/|lib/|Gemfile\.lock\z)}) do |*changes|
+                           only: %r{\A(?:app/|spec/browser/|test/browser/|#{SHARED}|config/|lib/|Gemfile\.lock\z)}) do |*changes|
         events << changes.flatten
       end
       listener.start

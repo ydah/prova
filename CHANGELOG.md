@@ -21,6 +21,7 @@
 - Combine element matchers with `and` and `or` in RSpec
 - Add `context_options` for locale, time zone, color scheme and other browser context settings
 - Render the harness while the browser starts, so that the first mount is ready sooner
+- Rerun browser tests in watch mode after edits to helpers, factories and fixtures in `spec` and `test`
 - Restart the watcher when `BUNDLE_PATH` or `BUNDLE_GEMFILE` is set in the environment, instead of exiting
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Save the browser console as `console.log` when a test fails

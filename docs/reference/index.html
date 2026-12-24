@@ -311,8 +311,8 @@ text. If the text changes, give the element a fixed width.</p>
 child process. Press Enter to run everything, <code>f</code> to retry failures from the
 last run, or <code>q</code> to quit.</p>
 <p>Editing a browser test runs that file. Component templates, Ruby classes and
-Stimulus controllers select tests by filename. Unmatched changes run both
-browser suites. Changes to <code>config/</code>, <code>lib/</code> or <code>Gemfile.lock</code> restart the
+Stimulus controllers select tests by filename. Unmatched changes, also to
+helpers, factories and fixtures, run both browser suites. Changes to <code>config/</code>, <code>lib/</code> or <code>Gemfile.lock</code> restart the
 watcher.</p>
 <p>To reuse a local browser across ordinary test commands, run
 <code>bin/prova browser start</code> and later <code>bin/prova browser stop</code>. The watcher

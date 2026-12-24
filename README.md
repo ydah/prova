@@ -304,8 +304,8 @@ child process. Press Enter to run everything, `f` to retry failures from the
 last run, or `q` to quit.
 
 Editing a browser test runs that file. Component templates, Ruby classes and
-Stimulus controllers select tests by filename. Unmatched changes run both
-browser suites. Changes to `config/`, `lib/` or `Gemfile.lock` restart the
+Stimulus controllers select tests by filename. Unmatched changes, also to
+helpers, factories and fixtures, run both browser suites. Changes to `config/`, `lib/` or `Gemfile.lock` restart the
 watcher.
 
 To reuse a local browser across ordinary test commands, run
