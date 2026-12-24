@@ -9,7 +9,7 @@
 - Wait for Turbo Stream subscriptions after mounting
 - Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
-- Keep the browser page after a test that uses Turbo Streams or changes the viewport or emulated media, so that the next test starts sooner
+- Keep the browser page after a test that uses Turbo Streams or `page.on`, or changes the viewport or emulated media, so that the next test starts sooner
 - Start another browser if the previous one exits, instead of failing every remaining test
 - Warn when a Turbo Frame in a mounted component does not load
 - Warn once per run when `window.Stimulus` is missing
@@ -28,6 +28,7 @@
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
+- Answer requests in full instead of with `304 Not Modified` when Firefox cached the response in an earlier test
 - Skip failure artifacts for skipped Minitest tests
 - Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test
 - Close popups after each test

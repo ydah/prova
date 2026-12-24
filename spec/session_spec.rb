@@ -301,6 +301,33 @@ RSpec.describe Prova::Session do
     expect(results.map { |result| result.server_errors.map(&:message) }).to eq([["late"], []])
   end
 
+  it "removes event listeners without opening a page" do
+    events = []
+    first = run_test do |page|
+      page.on("dialog", ->(dialog) { events << dialog.message && dialog.accept })
+      page.context.on("request", ->(request) { events << URI(request.url).path })
+      expect(page.evaluate("fetch('/up').then(() => confirm('first'))")).to be(true)
+    end && session.page
+    run_test { |page| expect(page.evaluate("fetch('/up').then(() => confirm('second'))")).to be(false) }
+    expect(events).to eq(%w[/up first])
+    expect(session.page).to equal(first)
+  end
+
+  it "keeps event listeners that were added outside of a test" do
+    run_test { nil }
+    session.page.on("dialog", ->(dialog) { dialog.accept })
+    2.times { run_test { |page| expect(page.evaluate("confirm('Sure?')")).to be(true) } }
+  end
+
+  it "answers a request in full after another test cached the response" do
+    statuses = Array.new(2) do
+      status = nil
+      run_test { |page| status = page.expect_response(/up/) { page.evaluate("fetch('/up').then(response => response.text())") }.status }
+      status
+    end
+    expect(statuses).to eq([200, 200])
+  end
+
   it "removes a route given an equal handler" do
     def self.fake(route, _) = route.fulfill(body: "fake")
     run_test do |page|
@@ -334,6 +361,16 @@ RSpec.describe Prova::Session do
       page.evaluate("void fetch('/up').catch(() => {})")
       handling.pop
       session.define_singleton_method(:replace_context) { super().tap { sleep 0.2 } }
+    end
+    expect(result.server_errors).to be_empty
+  end
+
+  it "does not blame a test for a response that its event handler reads during the reset" do
+    reloaded = Queue.new
+    result = run_test do |page|
+      page.on("response", ->(response) { reloaded.pop && response.body })
+      page.evaluate("fetch('/up').then(() => void (document.title = 'changed'))")
+      session.define_singleton_method(:reload_page) { super().tap { reloaded << true && sleep(0.2) } }
     end
     expect(result.server_errors).to be_empty
   end

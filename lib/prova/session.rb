@@ -103,6 +103,7 @@ module Prova
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       @test = Object.new
+      @resetting = false
       start
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
@@ -159,6 +160,7 @@ module Prova
     end
 
     def reset_page(result)
+      @resetting = true
       measure(:reset) do
         (@context.pages - [@page]).each(&:close)
         clear_page
@@ -174,6 +176,7 @@ module Prova
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
       state = @page&.evaluate("() => window.__prova__?.reset()")
+      remove_listeners
       case state || ("changed" if @resized || @media_changed || @personal)
       when "leaving" then close_page
       when "leftovers" then @context_stale = true
@@ -182,6 +185,12 @@ module Prova
     rescue Playwright::Error
       # The navigation committed before the reset finished.
       close_page
+    end
+
+    # Listeners on popups went with their pages.
+    def remove_listeners
+      @listeners.each { |target, event, handler| target.off(event, handler) if target.equal?(@page) || target.equal?(@context) }
+      @listeners = []
     end
 
     # Much faster than opening a page in a new context.
@@ -238,6 +247,7 @@ module Prova
       end
       @context.define_singleton_method(:new_cdp_session) { |page| super(page).tap(&watch) }
       @page = nil
+      @listeners = []
       @resized = @media_changed = false
       # A reset clears the cookies and storage that came with the context.
       @context_stale = config.context_options.key?(:storageState)
@@ -277,7 +287,7 @@ module Prova
       target.define_singleton_method(:unroute) do |url, handler: nil|
         super(url, handler: handler && reporting[handler])
       end
-      watch_events(target)
+      watch_events(target, removable: true)
       exposing = method(:report_failures)
       %i[expose_function expose_binding].each do |name|
         target.define_singleton_method(name) do |function, handler|
@@ -288,14 +298,22 @@ module Prova
     end
 
     # An error in an event handler ends the thread that reads from the browser.
-    def watch_events(target)
+    def watch_events(target, removable: false)
       reporting = Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
       mark = -> { @context_stale = true if @testing }
-      %i[on once].each do |name|
-        target.define_singleton_method(name) do |event, handler|
-          mark.call
-          super(event, reporting[handler])
-        end
+      remember = lambda do |*listener|
+        next mark.call unless removable && @isolation != :none
+
+        @listeners += [listener] if @testing
+      end
+      target.define_singleton_method(:on) do |event, handler|
+        remember.call(self, event, handler)
+        super(event, reporting[handler])
+      end
+      # Playwright cannot remove these.
+      target.define_singleton_method(:once) do |event, handler|
+        mark.call
+        super(event, reporting[handler])
       end
       target.define_singleton_method(:off) { |event, handler| super(event, reporting[handler]) }
       # The wait raises the error, so the test does not need a report.
@@ -314,7 +332,9 @@ module Prova
       rescue Playwright::TargetClosedError, Playwright::AlreadyDisposedError
         # The test ended first.
       rescue Exception => e # Failed expectations are not StandardErrors.
-        @server&.record_error(e) if test && test.equal?(@test)
+        # The reset can take away what the handler works with.
+        interrupted = @resetting && e.is_a?(Playwright::Error)
+        @server&.record_error(e) if test && test.equal?(@test) && !interrupted
         # The thread that reads from the browser can run the handler, so it must not wait for an answer.
         Thread.new { release(args.first) }
       end

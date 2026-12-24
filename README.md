@@ -189,7 +189,7 @@ Prova clears cookies after each test.
 
 Each test process owns a browser session. Use process-based parallelism.
 Prova clears the mounted DOM, cookies and local and session storage after
-each test. Timers, event listeners, module state, styles added to the
+each test, and removes `page.on` handlers. Timers, DOM event listeners, module state, styles added to the
 document head and the mouse position can survive page reuse.
 Popups close after each test. If a test changes the viewport,
 emulated media or the page outside `#prova-root`, or leaves a WebSocket open, Prova loads the page again.
