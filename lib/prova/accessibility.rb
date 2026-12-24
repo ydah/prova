@@ -5,15 +5,22 @@ module Prova
   class Accessibility
     LOADED = "() => Boolean(window.axe)"
     LOAD = "(_element, source) => { (0, eval)(source) }"
+    # Returns a string if axe-core would find no violations only because it checks nothing.
     RUN = <<~JS
-      (element, options) => window.__prova__.realTime(() => window.axe.run(element, options)).then(({ violations }) =>
-        violations.map(({ id, impact, help, helpUrl, nodes }) => ({ id, impact, help, helpUrl, html: nodes.map(node => node.html) })))
+      (element, options) => {
+        const shown = element.checkVisibility({ visibilityProperty: true }) || getComputedStyle(element).display === "contents";
+        if (!shown) return "The element is hidden, so axe-core cannot check it";
+        return window.__prova__.realTime(() => window.axe.run(element, options)).then(({ violations, passes, incomplete, inapplicable }) => {
+          if (![violations, passes, incomplete, inapplicable].some(rules => rules.length)) return `No axe-core rule ran with ${JSON.stringify(options)}`;
+          return violations.map(({ id, impact, help, helpUrl, nodes }) => ({ id, impact, help, helpUrl, html: nodes.map(node => node.html) }));
+        });
+      }
     JS
 
     attr_reader :failure_message
 
     def initialize(except: [], tags: nil)
-      @options = { rules: except.to_h { |rule| [rule, { enabled: false }] } }
+      @options = { rules: Array(except).to_h { |rule| [rule, { enabled: false }] } }
       @options[:runOnly] = tags if tags
     end
 
@@ -21,6 +28,8 @@ module Prova
       locator = target.is_a?(Playwright::Page) ? target.locator(":root") : target
       locator.evaluate(LOAD, arg: source) unless locator.evaluate(LOADED)
       violations = locator.evaluate(RUN, arg: @options)
+      raise Error, violations if violations.is_a?(String)
+
       @failure_message = "Expected no accessibility violations, found #{violations.length}:\n#{violations.map { |v| describe(v) }.join("\n")}"
       violations.empty?
     end

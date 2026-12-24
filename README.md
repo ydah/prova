@@ -269,7 +269,8 @@ expect(root).to be_accessible(except: ["color-contrast"], tags: ["wcag2a", "wcag
 
 A failure lists each rule with its impact and the matching elements. Use
 `except` to skip rules and `tags` to select rule sets. Automated rules find
-only some problems. Set `config.axe_path` if axe-core is not in `node_modules`.
+only some problems. The check raises an error for a hidden element, so open a dialog or menu first.
+Set `config.axe_path` if axe-core is not in `node_modules`.
 
 ## Compare screenshots
 

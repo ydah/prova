@@ -16,7 +16,16 @@ RSpec.describe "Accessibility checks" do
   it "skips rules and limits tags on request" do
     root = mount("<button></button>")
     expect(root).to be_accessible(except: ["button-name"])
+    expect(root).to be_accessible(except: "button-name")
     expect(root).to be_accessible(tags: ["wcag2aaa"])
+  end
+
+  it "raises if there is nothing to check" do
+    ["<dialog><button></button></dialog>", "<dialog style='display: block; visibility: hidden'><button></button></dialog>"].each do |html|
+      expect { expect(mount(html).locator("dialog")).to be_accessible }.to raise_error(Prova::Error, /hidden/)
+    end
+    expect { expect(mount("<button></button>")).to be_accessible(tags: ["wcag2x"]) }.to raise_error(Prova::Error, /No axe-core rule.*wcag2x/)
+    expect(mount('<div class="contents" style="display: contents"><p hidden>x</p></div>').locator(".contents")).to be_accessible
   end
 
   it "checks the whole page", isolation: :test do
