@@ -201,6 +201,29 @@ RSpec.describe Prova::Session do
     expect(result.server_errors.map(&:message)).to match([/expected: "POST"/])
   end
 
+  it "reports failed expectations in event handlers and exposed functions without blocking the page" do
+    calls = []
+    dialog = ->(dialog) { calls << dialog.message && expect(dialog.message).to(eq("Remove?")) && dialog.accept }
+    request = ->(request) { expect(request.url).to end_with("/other") }
+    result = run_test do |page|
+      page.on("dialog", dialog)
+      expect(page.evaluate("[confirm('Delete?'), confirm('Remove?')]")).to eq([false, true])
+      page.off("dialog", dialog)
+      page.evaluate("confirm('Ignored?')")
+      popup = page.expect_popup { page.evaluate("void window.open('/up')") }
+      popup.on("close", -> { raise "closed" })
+      popup.close
+      page.context.once("request", request)
+      expect(page.evaluate("fetch('/up').then(response => response.status)")).to eq(200)
+      page.expose_function("save", ->(value) { value ? expect(value).to(eq("b")) : raise("refused") })
+      save = "(value) => save(value).then(() => 'saved', error => error.message)"
+      expect(page.evaluate(save, arg: "a")).to include('expected: "b"')
+      expect(page.evaluate(save, arg: nil)).to eq("refused")
+    end
+    expect(calls).to eq(%w[Delete? Remove?])
+    expect(result.server_errors.map(&:message)).to match([/expected: "Remove\?"/, "closed", %r{to end with "/other"}, /expected: "b"/])
+  end
+
   it "does not blame a test for a route handler that outlives its page" do
     handling = Queue.new
     errors = Array.new(2) do |index|

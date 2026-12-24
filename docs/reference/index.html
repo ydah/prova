@@ -262,7 +262,8 @@ PROVA_BROWSER=webkit bin/rails test test/browser
 <h2 id="debug">Debug failures</h2>
 <p>Uncaught JavaScript errors fail the test. Server exceptions propagate with
 their Ruby backtraces, also from Action Cable. Errors in a <code>stream_from</code> block only reach the Rails log.
-A failed expectation in a <code>page.route</code> handler fails the test. Look in <code>tmp/prova</code> for <code>failure.png</code>, <code>dom.html</code> and
+A failed expectation in a <code>page.route</code>, <code>page.on</code> or
+<code>page.expose_function</code> handler fails the test. Look in <code>tmp/prova</code> for <code>failure.png</code>, <code>dom.html</code> and
 <code>console.log</code>.
 Set <code>PROVA_TRACE=retain_on_failure</code> to keep Playwright traces for failures or
 <code>PROVA_TRACE=on</code> for every test. Traces and screenshots may contain test data.</p>

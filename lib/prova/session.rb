@@ -9,8 +9,8 @@ module Prova
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
     # Page and context methods whose effects outlive a reload.
     STICKY_METHODS = %i[
-      add_init_script add_locator_handler clock default_navigation_timeout= default_timeout= expose_binding
-      expose_function extra_http_headers= geolocation= grant_permissions new_cdp_session offline= on once
+      add_init_script add_locator_handler clock default_navigation_timeout= default_timeout=
+      extra_http_headers= geolocation= grant_permissions new_cdp_session offline=
       route_from_har route_web_socket set_default_navigation_timeout set_default_timeout set_extra_http_headers set_geolocation
       set_offline set_storage_state storage_state=
     ].freeze
@@ -225,8 +225,9 @@ module Prova
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?
       @context.on("weberror", ->(event) { record(@page_errors, describe_error(event.error)) })
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
+      @context.on("page", method(:watch_handlers))
       watch_settings(@context)
-      watch_routes(@context)
+      watch_handlers(@context)
       @page = nil
       @resized = @media_changed = false
       # A reset clears the cookies and storage that came with the context.
@@ -256,7 +257,8 @@ module Prova
     end
 
     # Playwright only prints an error from a route handler and leaves the request open.
-    def watch_routes(target)
+    # In other handlers, a failed expectation ends the thread that reads from the browser.
+    def watch_handlers(target)
       reporting = Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
       mark = -> { @context_stale = true if @testing }
       target.define_singleton_method(:route) do |url, handler, **options|
@@ -266,21 +268,55 @@ module Prova
       target.define_singleton_method(:unroute) do |url, handler: nil|
         super(url, handler: handler && reporting[handler])
       end
+      %i[on once].each do |name|
+        target.define_singleton_method(name) do |event, handler|
+          mark.call
+          super(event, reporting[handler])
+        end
+      end
+      target.define_singleton_method(:off) { |event, handler| super(event, reporting[handler]) }
+      exposing = method(:report_failures)
+      %i[expose_function expose_binding].each do |name|
+        target.define_singleton_method(name) do |function, handler|
+          mark.call
+          super(function, exposing.call(handler))
+        end
+      end
     end
 
     def report_errors(handler)
-      lambda do |route, request|
+      lambda do |*args|
         test = @test
-        handler.call(route, request)
+        handler.call(*args)
       rescue Playwright::TargetClosedError
         # The test ended first.
       rescue Exception => e # Failed expectations are not StandardErrors.
         @server&.record_error(e) if test.equal?(@test)
-        begin
-          route.abort
-        rescue Playwright::Error
-          # The handler had already answered.
-        end
+        # The thread that reads from the browser can run the handler, so it must not wait for an answer.
+        Thread.new { release(args.first) }
+      end
+    end
+
+    # The page waits for an answer to these.
+    def release(subject)
+      case subject
+      when Playwright::Route then subject.abort
+      when Playwright::Dialog then subject.dismiss
+      end
+    rescue Playwright::Error
+      # The handler had already answered.
+    end
+
+    # Playwright rejects the promise in the page for a StandardError, which a test can want.
+    def report_failures(handler)
+      lambda do |*args|
+        test = @test
+        handler.call(*args)
+      rescue StandardError
+        raise
+      rescue Exception => e
+        @server&.record_error(e) if test.equal?(@test)
+        raise e.message
       end
     end
 
@@ -299,7 +335,6 @@ module Prova
     def open_page
       page = @context.new_page
       watch_settings(page)
-      watch_routes(page)
       watch_settings(page, VIEWPORT_METHODS, mark: -> { mark_resized if @testing })
       watch_settings(page, %i[emulate_media], mark: -> { @media_changed = true if @testing })
       watch_held_inputs(page)

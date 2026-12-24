@@ -236,7 +236,7 @@ Prova warns and returns the locator. It also warns if a Turbo Frame does not loa
 
 Uncaught JavaScript errors fail the test. Server exceptions propagate with
 their Ruby backtraces, also from Action Cable. Errors in a `stream_from` block only reach the Rails log.
-A failed expectation in a `page.route` handler fails the test. Look in `tmp/prova` for `failure.png`, `dom.html` and
+A failed expectation in a `page.route`, `page.on` or `page.expose_function` handler fails the test. Look in `tmp/prova` for `failure.png`, `dom.html` and
 `console.log`.
 Set `PROVA_TRACE=retain_on_failure` to keep Playwright traces for failures or
 `PROVA_TRACE=on` for every test. Traces and screenshots may contain test data.
