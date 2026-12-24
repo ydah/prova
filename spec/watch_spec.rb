@@ -67,7 +67,7 @@ RSpec.describe Prova::Watch do
   it "reruns after edits to files that the tests share, but not to other tests" do
     skip unless Process.respond_to?(:fork)
     FileUtils.rm([mini, other])
-    FileUtils.mkdir_p(%w[spec/models spec/support test/fixtures])
+    FileUtils.mkdir_p(%w[spec/models spec/cassettes spec/support test/fixtures])
     File.write(counter, 'RSpec.describe("counter") { it("passes") { } }')
     output = +""
     PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run") do |reader, writer, _pid|
@@ -75,6 +75,7 @@ RSpec.describe Prova::Watch do
       read = ->(seconds) { output << reader.readpartial(1024) while reader.wait_readable(seconds) }
       output << reader.readpartial(1024) until runs.call == 1
       File.write("spec/models/user_spec.rb", "")
+      File.write("spec/cassettes/recorded_during_a_test.yml", "")
       read.call(1.5)
       expect(runs.call).to eq(1), output
       %w[spec/support/sign_in.rb test/fixtures/users.yml].each.with_index(2) do |path, count|

@@ -56,6 +56,11 @@ RSpec.describe "Screenshot comparison" do
       expect(compare(changed, max_diff_pixels: 20).first).to be(true)
     end
 
+    it "names the characters that a name can have" do
+      expect { match_screenshot("保存-button_1") }.not_to raise_error
+      expect { match_screenshot("save button") }.to raise_error(ArgumentError, /letters, digits, - and _.*"save button"/)
+    end
+
     it "describes itself and a match that was not expected" do
       compare("")
       matcher = Prova::Screenshot.new("box", @file, 5_000)

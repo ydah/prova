@@ -12,7 +12,9 @@ module Prova
 
     # Other options, such as mask and style, go to Playwright's screenshot method.
     def initialize(name, file, timeout, max_diff_pixels: 0, **capture)
-      raise ArgumentError, "Use a screenshot name without path separators" unless /\A[\p{Alnum}_-]+\z/.match?(name)
+      unless /\A[\p{Alnum}_-]+\z/.match?(name)
+        raise ArgumentError, "Use only letters, digits, - and _ in the name of a screenshot: #{name.inspect}"
+      end
 
       @name = name
       filename = "#{File.basename(file, '.rb')}-#{name}-#{Prova.config.browser}-#{Gem::Platform.local.os}.png"

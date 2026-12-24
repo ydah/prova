@@ -36,7 +36,7 @@ module Prova
       [Prova::Session, Prova::Server, Prova::Matchers]
 
       events = Queue.new
-      listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/},
+      listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/|cassettes/},
                            only: %r{\A(?:app/|spec/browser/|test/browser/|#{SHARED}|config/|lib/|Gemfile\.lock\z)}) do |*changes|
         events << changes.flatten
       end
