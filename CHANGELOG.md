@@ -1,10 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Keep `<tr>`, `<td>` and other table tags of a component that is only a part of a table
-- Connect again after about 12 seconds instead of 50 when a handler blocks the connection to the browser
-
 ## v0.2.0 - 2026-12-24
 
 - Support Devise and Warden: `sign_in` and `login_as` work, and components can call `current_user`
@@ -13,6 +8,7 @@
 - Point `_url` helpers in mounted components at the test server
 - Mount a preview without its layout, whose scripts ran again and whose text became part of the component. Tests that relied on that layout, including screenshots, can change
 - Accept `navigate` and `layout` in `mount_preview`
+- Keep `<tr>`, `<td>` and other table tags of a component that is only a part of a table
 - Wait for Turbo Stream subscriptions after mounting
 - Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
@@ -38,6 +34,7 @@
 - Clear storage after a test that closes its page or leaves the application
 - Dismiss a dialog that opens after its listener is gone, or that the test did not answer, instead of waiting forever
 - Open another page after a test whose page stops responding, for example in an endless loop, instead of waiting forever
+- Connect to the browser again after a test whose handler blocks the connection, which takes about 12 seconds, instead of waiting forever
 - Accept values such as arrays in `be_empty` and other predicate matchers in browser tests, instead of raising `NoMethodError`
 - Answer requests in full instead of with `304 Not Modified` when Firefox cached the response in an earlier test
 - Skip failure artifacts for skipped Minitest tests
