@@ -9,6 +9,8 @@ module Prova
 
     included do
       class_attribute :prova_isolation, instance_writer: false
+      # The setup blocks belong to the test, and they need the fixtures.
+      set_callback :setup, :before, :begin_prova_test, prepend: true
     end
 
     class_methods do
@@ -17,8 +19,7 @@ module Prova
       end
     end
 
-    def before_setup
-      super
+    def begin_prova_test
       Prova.session.begin_test("#{self.class.name}##{name}", unit: self.class.name, isolation: prova_isolation)
     end
 

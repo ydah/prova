@@ -431,6 +431,66 @@ RSpec.describe Prova::Session do
     expect(results.map { |result| result.server_errors.map(&:message).sort }).to all(eq(%w[early late]))
   end
 
+  it "reports the failures of a handler that several tests share" do
+    check = ->(_) { raise "refused" }
+    results = Array.new(3) do
+      run_test do |page|
+        page.on("response", check)
+        page.evaluate("fetch('/up').then((response) => response.text())")
+      end
+    end
+    expect(results.map { |result| result.server_errors.map(&:message) }).to all(eq(["refused"]))
+  end
+
+  it "keeps a listener from outside of a test that adds the same one" do
+    accept = ->(dialog) { dialog.accept }
+    session.start
+    session.page.on("dialog", accept)
+    results = Array.new(2) do |index|
+      run_test do |page|
+        page.on("dialog", accept) if index.zero?
+        expect(page.evaluate("confirm('Sure?')")).to be(true)
+      end
+    end
+    expect(results.flat_map(&:server_errors)).to be_empty
+  end
+
+  it "accepts a dialog that two handlers answer" do
+    session.start
+    session.page.on("dialog", ->(dialog) { dialog.accept })
+    result = run_test do |page|
+      page.on("dialog", ->(dialog) { dialog.accept })
+      expect(page.evaluate("confirm('Sure?')")).to be(true)
+    end
+    expect(result.server_errors).to be_empty
+  end
+
+  it "finishes the handlers of a page that keeps sending requests" do
+    results = Array.new(8) do
+      run_test do |page|
+        session.mount("<p>text</p>")
+        page.on("response", ->(_) { sleep(0.15) && expect(page.locator("p").count).to(eq(1)) })
+        page.evaluate("void setInterval(() => fetch('/up').then((response) => response.text()).catch(() => {}), 100)")
+        sleep 0.3
+      end
+    end
+    expect(results.flat_map(&:server_errors)).to be_empty
+  end
+
+  it "reports earlier failures when the end of the test takes too long" do
+    stub_const("Prova::Session::RESET_TIMEOUT", 0.5)
+    config.settle_timeout = 5_000
+    result = nil
+    expect do
+      result = run_test do |page|
+        page.on("request", ->(_) { raise "refused" })
+        page.on("response", ->(_) { Queue.new.pop })
+        page.evaluate("fetch('/up').then((response) => response.text())")
+      end
+    end.to output(/did not respond/).to_stderr
+    expect(result.server_errors.map(&:message)).to eq(["refused"])
+  end
+
   it "runs dialog handlers and waits side by side" do
     run_test do |page|
       gate = Queue.new
@@ -463,6 +523,25 @@ RSpec.describe Prova::Session do
       end
       expect(result.server_errors).to be_empty
     end
+  end
+
+  it "does not blame a test for the requests that its reset interrupts" do
+    errors = Array.new(40) do
+      run_test do |page|
+        page.on("response", ->(response) { response.body })
+        page.evaluate("void setInterval(() => fetch('/up').then((response) => response.text()), 5)")
+        sleep 0.05
+      end.js_errors
+    end
+    expect(errors.flatten).to be_empty
+  end
+
+  it "does not call a close handler for a popup that Prova closes" do
+    result = run_test do |page|
+      popup = page.expect_popup { page.evaluate("void window.open('/up')") }
+      popup.on("close", ->(_) { raise "closed" })
+    end
+    expect(result.server_errors).to be_empty
   end
 
   it "does not call a close handler for a page that Prova closes" do

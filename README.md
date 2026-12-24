@@ -35,7 +35,7 @@ created inside the current test transaction.
 ## Install in a Rails app
 
 Use Ruby 3.3+, Rails 8, Node.js 20+ and npm. The examples use rspec-rails 8
-or Minitest 6. Prova 0.1.0 uses playwright-ruby-client 1.65.x. The generator
+or Minitest 6. Prova uses playwright-ruby-client 1.65.x. The generator
 pins the npm package to the version the installed Ruby client expects.
 
 Add Prova to your app's Gemfile. Let Bundler require Prova at

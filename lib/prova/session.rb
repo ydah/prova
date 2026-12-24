@@ -42,6 +42,8 @@ module Prova
       set_offline set_storage_state storage_state=
     ].freeze
     VIEWPORT_METHODS = %i[set_viewport_size viewport_size=].freeze
+    # Firefox and WebKit report requests that end because the page reloads or closes.
+    INTERRUPTED = /NetworkError when attempting|due to access control checks|Load failed|aborted/
     # In seconds. An endless loop, or a dialog that opens during a navigation, can block a page for good.
     RESET_TIMEOUT = 10
     # The values of a new context. Without them, a browser follows the operating system.
@@ -150,11 +152,13 @@ module Prova
     rescue Timeout::Error
       # A handler can block the thread that reads from the browser.
       warn "[prova] The browser did not respond after #{@test_name.inspect}. The next test connects again."
+      collect_errors(result)
       stop
       result
     rescue Playwright::TargetClosedError
       # Browser#connected? stays true after a remote browser exits.
       warn "[prova] The browser closed. The next test connects again."
+      collect_errors(result)
       stop
       result
     ensure
@@ -250,12 +254,14 @@ module Prova
       flush_events if @listeners.any? || @context_stale
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (config.settle_timeout / 1000.0)
       wait = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline && sleep(0.005) }
-      nil while @futures.any?(&:pending?) && wait.call
-      @futures.clear
-      # Listeners on popups go with their pages.
-      @listeners.each { |target, event, handler| target.off(event, handler) if target.equal?(@page) || target.equal?(@context) }
+      # A page can keep sending requests, so wait only for the handlers of the events so far.
+      futures = @futures.dup
+      nil while futures.any?(&:pending?) && wait.call
+      @listeners.each { |target, event, handler| target.off(event, handler) unless target.is_a?(Playwright::Page) && target.closed? }
       @listeners = []
-      nil while @running.any? && wait.call
+      nil while (@running.any? || @futures.any?(&:pending?)) && wait.call
+      @futures.clear
+      @answering.clear
       if @running.any?(&:first)
         warn "[prova] A handler is still running after #{@test_name.inspect}. The next test opens another page, without earlier listeners."
         @context_stale = true
@@ -303,7 +309,9 @@ module Prova
       @context.add_init_script(script: RUNTIME_JS)
       @context.set_default_timeout(config.action_timeout)
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?
-      @context.on("weberror", ->(event) { record(@page_errors, describe_error(event.error)) })
+      @context.on("weberror", lambda do |event|
+        record(@page_errors, describe_error(event.error)) unless @resetting && event.error.message.match?(INTERRUPTED)
+      end)
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
       @context.on("prova_dialog", lambda do |dialog|
         @dialogs += [dialog]
@@ -326,6 +334,7 @@ module Prova
       @dialogs = []
       @running = []
       @futures = []
+      @answering = Hash.new(0).compare_by_identity
       @resized = @media_changed = false
       # A reset clears the cookies and storage that came with the context.
       @context_stale = config.context_options.key?(:storageState)
@@ -377,16 +386,21 @@ module Prova
 
     # An error in an event handler ends the thread that reads from the browser.
     def watch_events(target, removable: false)
-      reporting = Hash.new { |handlers, handler| handlers[handler] = report_errors(handler) }.compare_by_identity
+      reporting = {}
       mark = -> { @context_stale = true if @testing }
       remember = lambda do |*listener|
         next mark.call unless removable && @isolation != :none
 
         @listeners += [listener] if @testing
       end
+      reports = method(:report_errors)
       target.define_singleton_method(:on) do |event, handler|
+        key = [event.to_s, handler.object_id]
+        # The client ignores a handler that it already has, too.
+        next self if reporting.key?(key)
+
         remember.call(self, event, handler)
-        super(event, reporting[handler])
+        super(event, reporting[key] = reports.call(handler))
       end
       # The Ruby client keeps the listener after the first event, so a second dialog would stay open.
       target.define_singleton_method(:once) do |event, handler|
@@ -397,7 +411,7 @@ module Prova
         end
         on(event, first)
       end
-      target.define_singleton_method(:off) { |event, handler| super(event, reporting[handler]) }
+      target.define_singleton_method(:off) { |event, handler| super(event, reporting.delete([event.to_s, handler.object_id]) || handler) }
       # The wait raises the error, so the test does not need a report.
       guarding = ->(value) { value.is_a?(Proc) ? report_failures(value, record: false) : value }
       target.methods.grep(/\A(expect_|wait_for_event\z)/).each do |name|
@@ -411,12 +425,13 @@ module Prova
       owner = handler_owner
       lambda do |*args|
         test = owner || @test
+        @answering[args.first] += 1 if args.first.is_a?(Playwright::Dialog)
         run_handler(owner) { handler.call(*args) }
       rescue Playwright::TargetClosedError, Playwright::AlreadyDisposedError
         # The test ended first.
       rescue Exception => e # Failed expectations are not StandardErrors.
-        # The reset can take away what the handler works with.
-        interrupted = @resetting && e.is_a?(Playwright::Error)
+        # The reset can take away what the handler works with, and another handler can answer the dialog first.
+        interrupted = e.is_a?(Playwright::Error) && (@resetting || (@answering[args.first] > 1 && e.message.include?("already handled")))
         @server&.record_error(e) if test && test.equal?(@test) && !interrupted
         # The thread that reads from the browser can run the handler, so it must not wait for an answer.
         Thread.new { release(args.first) }

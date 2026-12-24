@@ -24,7 +24,7 @@
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
 - Report errors raised in Action Cable connections and channels
-- Fail the test when a `page.route`, `page.on`, WebSocket, worker or CDP session handler or an `expect_request` predicate raises, for example in an expectation, instead of only printing the error or waiting forever. A handler that only failed silently before, such as one that reads the body of a redirect or answers a dialog that another handler answered, now fails the test
+- Fail the test when a `page.route`, `page.on`, WebSocket, worker or CDP session handler or an `expect_request` predicate raises, for example in an expectation, instead of only printing the error or waiting forever. A handler that only failed silently before, such as one that reads the body of a redirect, now fails the test
 - Wait up to `settle_timeout` after a test for handlers that are still running
 - Report `ScriptError` exceptions such as `NotImplementedError` from the server
 - Stop viewport, route, clock, media and other page settings from reaching the next test
@@ -34,12 +34,13 @@
 - Accept values such as arrays in `be_empty` and other predicate matchers in browser tests, instead of raising `NoMethodError`
 - Answer requests in full instead of with `304 Not Modified` when Firefox cached the response in an earlier test
 - Skip failure artifacts for skipped Minitest tests
+- Begin a Minitest test before its `setup` blocks, so that their handlers, settings and mounted components belong to it
 - Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test
 - Close popups after each test
 - Discard changes to the title, `<html>`, `<body>` and elements outside `#prova-root` after each test
 - Mount again after a test that replaces the document or visits another page
 - Wait for Action Cable channels to unsubscribe before a test ends
-- Stop a navigation started at the end of a test from failing it or the next one
+- Stop a navigation started at the end of a test, or a request that Prova interrupts, from failing it or the next one
 - Load the page again after a test that ends during a request, because its callback can still navigate
 - Fix refused connections on macOS in processes forked after the browser started
 - Print all messages in English
