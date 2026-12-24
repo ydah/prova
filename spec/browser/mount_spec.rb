@@ -53,6 +53,19 @@ RSpec.describe "mount に渡せるもの" do
     expect(root.get_by_role("listitem")).to have_id("todo_#{todo.id}")
   end
 
+  it "keeps table rows and cells, and runs their scripts" do
+    root = mount(<<~HTML)
+      <!-- row -->
+      <tr><td>name</td><td><button onclick="this.textContent = 'saved'">save</button></td></tr>
+      <tr><td><script>document.currentScript.parentElement.append("ran")</script></td></tr>
+    HTML
+    root.get_by_role("button").click
+    expect(root.locator("tr:has(td) > td")).to have_text(["name", "saved", /ran/])
+    Todo.create!(title: "framed")
+    expect(mount(inline: '<td><turbo-frame id="todos" src="<%= todos_url %>"></turbo-frame></td>').locator("td li")).to have_text("framed")
+    expect(mount("<tbody><tr><th>head</th></tr></tbody>").locator("tbody > tr > th")).to have_text("head")
+  end
+
   it "navigate: true では、ページを読み込み直して表示する" do
     root = mount CounterComponent.new(start: 7), navigate: true
 

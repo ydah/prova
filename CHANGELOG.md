@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep `<tr>`, `<td>` and other table tags of a component that is only a part of a table
 - Connect again after about 12 seconds instead of 50 when a handler blocks the connection to the browser
 
 ## v0.2.0 - 2026-12-24

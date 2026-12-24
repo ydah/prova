@@ -107,6 +107,7 @@ mount CounterComponent.new, navigate: true
 render_turbo_stream '&lt;turbo-stream action=&quot;remove&quot; target=&quot;todo_1&quot;&gt;&lt;/turbo-stream&gt;'
 </code></pre>
 <p><code>navigate: true</code> loads a full page for code that runs on initial page load.
+The browser then drops a table row or cell outside of a table, so mount those without it.
 Prova serves the harness at <code>/__prova__/harness</code> only in the Rails test
 environment. Rendering uses a test request whose host is Prova's server, so links and
 frames built with <code>_url</code> helpers load in the browser. Use a system test for sign-in
