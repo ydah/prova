@@ -260,6 +260,28 @@ RSpec.describe Prova::Session do
     end.then { |result| expect(result.server_errors).to be_empty }
   end
 
+  it "reports an error in the handler of a worker without blocking the page" do
+    result = run_test do |page|
+      worker = page.expect_worker { page.evaluate("void (window.worker = new Worker(URL.createObjectURL(new Blob(['1']))))") }
+      worker.on("close", ->(*) { raise "closed" })
+      worker.expect_event("close") { page.evaluate("worker.terminate()") }
+      expect(page.evaluate("1 + 1")).to eq(2)
+    end
+    expect(result.server_errors.map(&:message)).to eq(["closed"])
+  end
+
+  it "reports an error in the handler of a CDP session without blocking the page" do
+    skip "CDP needs Chromium" unless config.browser == :chromium
+
+    result = run_test do |page|
+      cdp = page.context.new_cdp_session(page)
+      cdp.on("Runtime.consoleAPICalled", ->(*) { raise "logged" })
+      cdp.send_message("Runtime.enable")
+      expect(page.evaluate("console.log(1), 1 + 1")).to eq(2)
+    end
+    expect(result.server_errors.map(&:message)).to eq(["logged"])
+  end
+
   it "blames the test that closes its connection for an error in the channel" do
     connect = <<~JS
       () => new Promise(resolve => {

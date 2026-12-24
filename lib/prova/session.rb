@@ -10,7 +10,7 @@ module Prova
     # Page and context methods whose effects outlive a reload.
     STICKY_METHODS = %i[
       add_init_script add_locator_handler clock default_navigation_timeout= default_timeout=
-      extra_http_headers= geolocation= grant_permissions new_cdp_session offline=
+      extra_http_headers= geolocation= grant_permissions offline=
       route_from_har route_web_socket set_default_navigation_timeout set_default_timeout set_extra_http_headers set_geolocation
       set_offline set_storage_state storage_state=
     ].freeze
@@ -227,11 +227,16 @@ module Prova
       @context.on("weberror", ->(event) { record(@page_errors, describe_error(event.error)) })
       @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
       @context.on("page", lambda do |page|
-        page.on("websocket", method(:watch_events))
+        %w[websocket worker].each { |event| page.on(event, method(:watch_events)) }
         watch_handlers(page)
       end)
       watch_settings(@context)
       watch_handlers(@context)
+      watch = lambda do |cdp|
+        @context_stale = true if @testing
+        watch_events(cdp)
+      end
+      @context.define_singleton_method(:new_cdp_session) { |page| super(page).tap(&watch) }
       @page = nil
       @resized = @media_changed = false
       # A reset clears the cookies and storage that came with the context.
