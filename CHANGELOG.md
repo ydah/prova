@@ -27,6 +27,7 @@
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Report a test process that dies during a watch run, instead of waiting without a message
 - Save the browser console as `console.log` when a test fails
+- Explain why the harness does not load if `config.hosts` or `config.force_ssl` blocks it, or if the app redirects it
 - Keep the artifacts of failing tests that have the same description in different files
 - Save the actual image and the diff of a screenshot in the same directories as its baseline, so that files with the same name do not overwrite them
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action

@@ -531,7 +531,16 @@ module Prova
     def load_harness(page)
       # The layout can show the user of this test.
       @personal = @context.cookies.any? || WardenSession.pending?
-      page.goto(HARNESS_PATH)
+      response = page.goto(HARNESS_PATH)
+      raise Error, "The app redirected to #{response.url} instead of showing #{HARNESS_PATH}" unless response.url.end_with?(HARNESS_PATH)
+      # The server reports the error behind a 5xx answer.
+      return unless (400..499).cover?(response.status)
+
+      raise Error, "The app answered #{response.status} for #{HARNESS_PATH}. If you set config.hosts, add #{server.host.inspect} for the test environment"
+    rescue Playwright::Error
+      raise unless Rails.application.config.force_ssl
+
+      raise Error, "Set config.force_ssl = false for the test environment. Prova serves the app over HTTP"
     end
 
     def tracing? = config.trace != :off

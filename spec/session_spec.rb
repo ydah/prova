@@ -848,6 +848,18 @@ RSpec.describe Prova::Session do
     expect(result.server_errors.map(&:message)).to match([/missing/])
   end
 
+  it "says that the app blocks or redirects the harness" do
+    answer = nil
+    allow(Prova).to receive(:harness_controller).and_return(double(action: ->(env) { answer.call(env) }))
+    answer = ->(_) { [403, {}, ["Blocked hosts"]] }
+    expect { session.page }.to raise_error(Prova::Error, /answered 403.*config\.hosts/)
+    answer = ->(_) { [302, { "location" => "/up" }, []] }
+    expect { session.page }.to raise_error(Prova::Error, %r{redirected to http://\S+/up})
+    allow(Rails.application.config).to receive(:force_ssl).and_return(true)
+    answer = ->(env) { [301, { "location" => "https://#{env["HTTP_HOST"]}/" }, []] }
+    expect { session.page }.to raise_error(Prova::Error, /force_ssl/)
+  end
+
   it "reports script errors raised by the server" do
     allow_any_instance_of(TodosController).to receive(:index).and_raise(NotImplementedError, "not yet")
     result = run_test { |page| page.evaluate("fetch('/todos').then(response => response.status)") }
