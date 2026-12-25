@@ -53,6 +53,20 @@ RSpec.describe "mount に渡せるもの" do
     expect(root.get_by_role("listitem")).to have_id("todo_#{todo.id}")
   end
 
+  [false, true].each do |navigate|
+    it "attaches declarative shadow roots, given navigate: #{navigate}" do
+      root = mount(<<~HTML, navigate: navigate)
+        <x-card><template shadowrootmode="open"><style>b { color: rgb(1, 2, 3) }</style><b><slot></slot></b>
+          <x-icon><template shadowrootmode="open"><i>nested</i><script>window.shadowRan = true</script></template></x-icon>
+        </template>title</x-card>
+        <template id="plain"><p>kept</p></template>
+      HTML
+      expect(root.locator("b")).to have_css("color", "rgb(1, 2, 3)")
+      expect(root.locator("i")).to have_text("nested")
+      expect(page.evaluate("[window.shadowRan, document.querySelectorAll('template').length]")).to eq([true, 1])
+    end
+  end
+
   it "keeps table rows and cells, and runs their scripts" do
     root = mount(<<~HTML)
       <!-- row -->

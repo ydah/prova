@@ -9,6 +9,7 @@
 - Mount a preview without its layout, whose scripts ran again and whose text became part of the component. Tests that relied on that layout, including screenshots, can change
 - Accept `navigate` and `layout` in `mount_preview`
 - Keep `<tr>`, `<td>` and other table tags of a component that is only a part of a table
+- Attach declarative shadow roots (`<template shadowrootmode>`) when a component mounts, instead of showing nothing
 - Wait for Turbo Stream subscriptions after mounting
 - Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
