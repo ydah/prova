@@ -122,6 +122,9 @@ RSpec.describe Prova::Session do
   {
     "replaces the document" => ->(page) { page.content = "<p>other</p>" },
     "adds an element to the body" => ->(page) { page.evaluate("void document.body.append(document.createElement('dialog'))") },
+    "adds an element next to the body, as Turbo does with a stream response" => lambda do |page|
+      page.evaluate("void document.documentElement.append(document.createElement('dialog'))")
+    end,
     "changes the root element" => ->(page) { page.evaluate("void document.documentElement.setAttribute('data-theme', 'dark')") },
     "changes the layout" => ->(page) { page.evaluate("void document.querySelector('footer').append('Saved')") },
     "changes the title" => ->(page) { page.evaluate("void (document.title = 'Saved')") }

@@ -47,6 +47,8 @@ module Prova
       def self.name = "Prova::HarnessController"
 
       def show
+        # The back button would show an earlier component from the cache.
+        no_store
         render html: helpers.tag.div(Prova::MountRegistry.current&.html_safe, id: "prova-root"), layout: Prova.config.layout
       end
 

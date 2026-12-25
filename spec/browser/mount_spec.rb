@@ -123,6 +123,13 @@ RSpec.describe "mount に渡せるもの" do
     expect(mount("<p>next</p>")).to have_text("next")
   end
 
+  it "keeps the component when the back button loads the page again" do
+    root = mount("<p>kept</p>")
+    page.goto("/up")
+    page.go_back
+    expect(root).to have_text("kept")
+  end
+
   it "keeps table rows and cells, and runs their scripts" do
     root = mount(<<~HTML)
       <!-- row -->

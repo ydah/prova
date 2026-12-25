@@ -13,6 +13,7 @@
 - Focus the `autofocus` field on every mount. The browser only did so for the first mount on a page, so the result depended on the order of the tests
 - Move the mouse out of the page after each test, so that a component does not start with `:hover` where the last test clicked
 - Load the page again after a component changes the attributes of `#prova-root`, such as `inert` or `class`
+- Load the page again after a test adds an element next to `<body>`, as Turbo does with HTML in a stream response
 - Load the page again after a test with `isolation: :test` or `:context`, so that its state does not reach a test without it
 - Wait for the tests in watch mode if Ctrl-C arrives just after they start
 - Fix a test process that never ends in watch mode if it starts while Listen reads a directory
@@ -35,7 +36,7 @@
 - Report a test process that dies during a watch run, instead of waiting without a message
 - Save the browser console as `console.log` when a test fails
 - Name the style sheets and scripts that the page does not load, such as those on an `asset_host`
-- Keep the component on the page when Turbo visits the page again, such as after a click on `<a href="#tab">`, and when the page reloads
+- Keep the component on the page when Turbo visits the page again, such as after a click on `<a href="#tab">`, and when the page reloads or the browser goes back to it
 - Warn about a component mounted outside of a test, such as in `before(:all)`
 - Explain which object a matcher checks, for example after `expect(page).to have_text("Hello")`
 - Explain why the harness does not load if `config.hosts` or `config.force_ssl` blocks it, if the app redirects it, or if Rails started without Prova
