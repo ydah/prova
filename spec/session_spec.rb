@@ -907,6 +907,44 @@ RSpec.describe Prova::Session do
     expect { run_test(&submit) }.not_to output(/data-turbo-track/).to_stderr
   end
 
+  describe "a setup that is not complete" do
+    let(:config) { Prova::Configuration.new.tap { |config| config.artifacts_dir = @dir } }
+
+    around do |example|
+      env = ENV.to_h
+      Dir.mktmpdir { |dir| (@dir = dir) && example.run }
+    ensure
+      ENV.replace(env)
+    end
+
+    def driver(version)
+      File.write("#{@dir}/package.json", JSON.generate(version: version))
+      File.write("#{@dir}/cli.js", "#!/usr/bin/env node\nrequire(#{File.expand_path("node_modules/playwright/cli.js").to_json})", perm: 0o755)
+      config.playwright_cli = "#{@dir}/cli.js"
+    end
+
+    it "says how to install the npm package" do
+      config.playwright_cli = "#{@dir}/missing"
+      expect { session.start }.to raise_error(Prova::Error, /missing\. Run npm install/)
+    end
+
+    it "says how to install the browser" do
+      ENV["PLAYWRIGHT_BROWSERS_PATH"] = @dir
+      expect { session.start }.to raise_error(Prova::Error, /npx playwright install #{config.browser}/)
+    end
+
+    it "says that Node.js is missing" do
+      driver(Playwright::COMPATIBLE_PLAYWRIGHT_VERSION)
+      ENV["PATH"] = @dir
+      expect { session.start }.to raise_error(Prova::Error, /Node\.js/)
+    end
+
+    it "warns about another version of the npm package" do
+      driver("1.2.3")
+      expect { session.start }.to output(/1\.2\.3.*npm install.*playwright@#{Playwright::COMPATIBLE_PLAYWRIGHT_VERSION}/).to_stderr
+    end
+  end
+
   it "warns once about a component mounted outside of a test" do
     session.start.mount("<p>early</p>")
     expect { run_test { session.mount("<p>in time</p>") } }.to output(/\A\[prova\] .*before\(:all\).*\n\z/).to_stderr

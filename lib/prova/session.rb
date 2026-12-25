@@ -328,8 +328,34 @@ module Prova
       if endpoint
         @browser = Playwright.connect_to_browser_server(endpoint, browser_type: config.browser.to_s).browser
       else
+        check_driver_version
         @execution = Playwright.create(playwright_cli_executable_path: config.playwright_cli)
         @browser = @execution.playwright.public_send(config.browser).launch(**config.launch_options)
+      end
+    rescue StandardError => e
+      hint = setup_hint(e) unless endpoint
+      raise hint ? Error.new(hint) : e
+    end
+
+    # A client that is newer than the npm package fails later without a clear reason.
+    def check_driver_version
+      expected = Playwright::COMPATIBLE_PLAYWRIGHT_VERSION
+      installed = JSON.parse(File.read(File.join(File.dirname(File.realpath(config.playwright_cli)), "package.json")))["version"].to_s
+      return if installed.split(".").first(2) == expected.split(".").first(2)
+
+      warn "[prova] The npm package playwright is #{installed}, but playwright-ruby-client expects #{expected}. " \
+           "Run npm install --save-dev --save-exact playwright@#{expected}"
+    rescue SystemCallError, JSON::ParserError
+      # Starting the driver reports a missing file.
+    end
+
+    def setup_hint(error)
+      if error.is_a?(Errno::ENOENT)
+        "Cannot find #{config.playwright_cli}. Run npm install, or bin/rails generate prova:install if package.json does not list playwright"
+      elsif error.message.include?("Executable doesn't exist") && !config.executable_path && !config.channel
+        "The browser is not installed. Run npx playwright install #{config.browser}"
+      elsif system("node", "--version", out: File::NULL, err: File::NULL).nil?
+        "Playwright needs Node.js. Install it, and make sure that `node` is in the PATH"
       end
     end
 
