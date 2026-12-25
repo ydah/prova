@@ -27,7 +27,10 @@ RSpec.configure do |config|
 
   config.prepend_before(:each, type: :browser) do |example|
     file = example.example_group.parent_groups.last.metadata[:file_path]
-    Prova.session.begin_test(example.full_description, unit: file, isolation: example.metadata[:isolation])
+    # RSpec describes a one-liner after it runs. Until then, only its location tells it from the others.
+    name = example.full_description
+    name += example.description if example.metadata[:description].empty?
+    Prova.session.begin_test(name, unit: file, isolation: example.metadata[:isolation])
   end
 
   # Run inside rspec-rails’ transaction, before it rolls back.

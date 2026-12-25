@@ -29,6 +29,9 @@ RSpec.describe "失敗の見え方", type: :browser do
     root.get_by_role("button", name: "存在しない").click(timeout: 300)
   end
 
+  it { expect(mount("<p>one</p>")).to have_text("two", timeout: 300) }
+  it { expect(mount("<p>one</p>")).to have_text("three", timeout: 300) }
+
   %w[boom boom_on_connect boom_on_close].each do |name|
     it "raises in Action Cable: #{name}" do
       cookies[:name] = ActionDispatch::TestRequest.create.cookie_jar.tap { |jar| jar.signed[:name] = name }[:name]
