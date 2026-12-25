@@ -67,6 +67,23 @@ RSpec.describe "mount に渡せるもの" do
     end
   end
 
+  it "focuses the autofocus field on every mount, after its listeners are ready" do
+    form = <<~HTML
+      <input hidden autofocus><input id="name" autofocus>
+      <script>
+        focused = 0;
+        setTimeout(() => document.getElementById("name").addEventListener("focus", () => focused++));
+      </script>
+    HTML
+    mount("<input autofocus>")
+    2.times do
+      expect(mount(form).locator("#name")).to be_focused
+      expect(page.evaluate("focused")).to eq(1)
+    end
+    own = mount('<input autofocus><button>own</button><script>document.querySelector("button").focus()</script>')
+    expect(own.get_by_role("button")).to be_focused
+  end
+
   it "keeps table rows and cells, and runs their scripts" do
     root = mount(<<~HTML)
       <!-- row -->
