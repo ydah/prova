@@ -13,8 +13,9 @@ RSpec.describe "Browser failure reporting" do
                                 "Prova::JavaScriptError", "notDefinedFunction", "boom from server",
                                 "boom from channel", "boom from connect", "boom on close",
                                 "todos_controller.rb:3", "Playwright::TimeoutError", "Timeout 300ms exceeded")
-      # The line of the test comes first in the backtrace, after a click too.
-      expect(output).not_to include("/gems/playwright-ruby-client-", "/gems/concurrent-ruby-")
+      # The line of the test or the app is easy to find in the backtrace.
+      %w[playwright-ruby-client concurrent-ruby rack puma railties].each { |name| expect(output).not_to include("/gems/#{name}-") }
+      expect(output).not_to include("lib/prova/rspec.rb")
       # The page is gone when a closing channel raises.
       { "failure.png" => 8, "dom.html" => 8, "trace.zip" => 9 }.each do |name, expected|
         files = Dir.glob("#{dir}/*/#{name}")

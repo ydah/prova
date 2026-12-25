@@ -7,7 +7,9 @@ RSpec.configure do |config|
     metadata[:type] ||= :browser
   end
 
-  config.filter_gems_from_backtrace "playwright-ruby-client", "concurrent-ruby"
+  # The browser client, and what a request passes before it reaches the app.
+  config.filter_gems_from_backtrace "playwright-ruby-client", "concurrent-ruby", "puma", "rack", "rack-session", "railties", "propshaft"
+  config.backtrace_exclusion_patterns << %r{/lib/prova/(?:rspec|watch)\.rb|/(?:exe|bin)/prova\b}
   config.include Prova::DSL, type: :browser
   # Reserve the place of the matchers here, so that modules included later take precedence.
   matchers = Module.new
