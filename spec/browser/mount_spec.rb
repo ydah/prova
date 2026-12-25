@@ -84,6 +84,13 @@ RSpec.describe "mount に渡せるもの" do
     end
   end
 
+  context "when a component changes the element it mounts in", order: :defined do
+    let(:button) { mount("<button>open</button>").get_by_role("button") }
+
+    it("makes its parent inert") { button.evaluate("(button) => { button.parentElement.inert = true }") }
+    it("leaves the next component usable") { button.click(timeout: 1_000) }
+  end
+
   it "focuses the autofocus field on every mount, after its listeners are ready" do
     form = <<~HTML
       <input hidden autofocus><input id="name" autofocus>

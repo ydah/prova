@@ -12,6 +12,7 @@
 - Attach declarative shadow roots (`<template shadowrootmode>`) when a component mounts, instead of showing nothing
 - Focus the `autofocus` field on every mount. The browser only did so for the first mount on a page, so the result depended on the order of the tests
 - Move the mouse out of the page after each test, so that a component does not start with `:hover` where the last test clicked
+- Load the page again after a component changes the attributes of `#prova-root`, such as `inert` or `class`
 - Wait for Turbo Stream subscriptions after mounting
 - Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
