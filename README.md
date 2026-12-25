@@ -140,6 +140,24 @@ mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 `mount_preview` leaves out the layout of the preview, because the page already has
 one. It also takes `navigate: true` and `layout`.
 
+This file checks every preview for render errors, JavaScript errors and accessibility violations.
+The accessibility check needs axe-core:
+
+```ruby
+# spec/browser/previews_spec.rb
+require "rails_helper"
+
+RSpec.describe "Component previews" do
+  ViewComponent::Preview.all.each do |preview|
+    preview.examples.each do |name|
+      it "#{preview.preview_name} #{name}" do
+        expect(mount_preview(name, from: preview)).to be_accessible
+      end
+    end
+  end
+end
+```
+
 ## Sign in
 
 `cookies` works as in a Rails integration test. It sets cookies in the browser
