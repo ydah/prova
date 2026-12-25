@@ -13,7 +13,7 @@ module Prova
     def mount(renderable = nil, navigate: false, layout: nil, **options, &block)
       prova_load_browser_state
       html = prova_renderer.render(renderable, **options, &block)
-      Prova.session.mount(html, navigate: navigate, layout: layout)
+      Prova.session.mount(html, navigate: navigate, layout: layout, contents: prova_renderer.contents)
     end
 
     def render_turbo_stream(html) = Prova.session.render_stream(html.to_s)

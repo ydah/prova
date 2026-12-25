@@ -45,6 +45,7 @@
 - Show the file and line of an error in a Stimulus controller on WebKit too
 - Support `with_request_url`, `with_controller_class` and `with_variant` in an app without ViewComponent
 - Pass instance variables to a view with `mount(template: "todos/index", assigns: { todos: Todo.all })`
+- Pass `content_for` of a view or component to the layout with `navigate: true`
 - Raise an error for an option that `mount` does not use, such as `mount("<p>text</p>", navigat: true)`
 - Leave the lines of the Playwright client, Rack and Puma out of RSpec backtraces, so that the line of the test or the app is easy to find. `rspec -b` shows them
 - Explain why the harness does not load if `config.hosts` or `config.force_ssl` blocks it, if the app redirects it, or if Rails started without Prova

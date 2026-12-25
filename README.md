@@ -142,6 +142,7 @@ render_turbo_stream '<turbo-stream action="remove" target="todo_1"></turbo-strea
 ```
 
 `navigate: true` loads a full page for code that runs on initial page load.
+Its layout also receives what the view passes to `content_for`, such as a title.
 The browser then drops a table row or cell outside of a table, so mount those without it.
 Prova serves the harness at `/__prova__/harness` only in the Rails test
 environment. Rendering uses a test request whose host is Prova's server, so links and

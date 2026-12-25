@@ -9,9 +9,9 @@ module Prova
       # The component on the harness. Turbo and reloads fetch the page again during a test.
       attr_accessor :current
 
-      def register(html, layout:)
+      def register(html, layout:, contents:)
         token = SecureRandom.hex(8)
-        @mutex.synchronize { @entries[token] = { html: html, layout: layout } }
+        @mutex.synchronize { @entries[token] = { html: html, layout: layout, contents: contents } }
         token
       end
 
@@ -57,6 +57,12 @@ module Prova
         return head :not_found unless entry
 
         render html: helpers.tag.div(entry[:html].html_safe, id: "prova-root"), layout: entry[:layout]
+      end
+
+      # The layout can yield what the mounted view gave to content_for.
+      def view_context
+        entry = Prova::MountRegistry.fetch(request.env["prova.token"])
+        super.tap { |view| entry&.fetch(:contents)&.each { |name, content| view.view_flow.set(name, content) } }
       end
     end
   end

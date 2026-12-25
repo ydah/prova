@@ -3,6 +3,7 @@
   <head>
     <%= stylesheet_link_tag "application" %>
     <%= javascript_importmap_tags %>
+    <%= yield :head %>
   </head>
   <body><%= yield %><footer id="account"><%= request.env["warden"]&.user&.title %></footer></body>
 </html>

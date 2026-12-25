@@ -5,6 +5,9 @@ require "action_controller/test_case"
 
 module Prova
   class Renderer
+    # What the last view gave to content_for.
+    attr_reader :contents
+
     # Absolute URLs in the component point at this host.
     def initialize(controller_class, host:)
       @controller_class = controller_class
@@ -18,11 +21,13 @@ module Prova
 
       # A view gets the instance variables of its controller.
       assigns.each { |name, value| controller.instance_variable_set("@#{name}", value) }
-      case renderable
-      when String then renderable
-      when nil then view_context.render(**options, &block)
-      else view_context.render(renderable, &block)
-      end.to_s
+      @contents = {}
+      return renderable.to_s if renderable.is_a?(String)
+
+      view = view_context
+      html = renderable ? view.render(renderable, &block) : view.render(**options, &block)
+      @contents = view.view_flow.content.except(:layout)
+      html.to_s
     ensure
       # Each request has a new controller. Drop what the component stored in this one, such as Devise's current_user.
       (controller.instance_variables - kept).each { |name| controller.remove_instance_variable(name) }

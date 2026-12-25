@@ -108,10 +108,10 @@ module Prova
       @page ||= measure(:harness_load) { open_page }
     end
 
-    def mount(html, navigate: false, layout: nil)
+    def mount(html, navigate: false, layout: nil, contents: {})
       @mounted_early = true unless @testing
       if navigate
-        token = MountRegistry.register(html, layout: layout.nil? ? config.layout : layout)
+        token = MountRegistry.register(html, layout: layout.nil? ? config.layout : layout, contents: contents)
         measure(:navigate) do
           page.goto("/__prova__/mounts/#{token}")
           settle

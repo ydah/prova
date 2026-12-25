@@ -154,6 +154,14 @@ RSpec.describe "mount に渡せるもの" do
     expect(mount("<tbody><tr><th>head</th></tr></tbody>").locator("tbody > tr > th")).to have_text("head")
   end
 
+  it "gives content_for to the layout of a full page, for one mount" do
+    head = "document.querySelector('head meta[name=note]')?.content ?? null"
+    mount(inline: '<% content_for(:head) { tag.meta(name: "note", content: "a&b") } %><p>page</p>', navigate: true, layout: "application")
+    expect(page.evaluate(head)).to eq("a&b")
+    mount("<p>next</p>", navigate: true)
+    expect(page.evaluate(head)).to be_nil
+  end
+
   it "navigate: true では、ページを読み込み直して表示する" do
     root = mount CounterComponent.new(start: 7), navigate: true
 
