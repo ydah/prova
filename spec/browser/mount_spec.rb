@@ -110,6 +110,17 @@ RSpec.describe "mount に渡せるもの" do
     expect(own.get_by_role("button")).to be_focused
   end
 
+  it "gives a view its instance variables for one mount" do
+    source = "<p><%= @title.inspect %> <%= size.inspect %></p>"
+    expect(mount(inline: source, assigns: { title: "Hello" }, locals: { size: 1 })).to have_text('"Hello" 1')
+    expect(mount(inline: source, locals: { size: 2 })).to have_text("nil 2")
+  end
+
+  it "rejects an option that has no effect" do
+    expect { mount("<p>text</p>", navigat: true) }.to raise_error(ArgumentError, /navigat/)
+    expect { mount(CounterComponent.new, locals: { start: 1 }) }.to raise_error(ArgumentError, /locals/)
+  end
+
   it "keeps the component when a link, a form or a reload visits the page again" do
     root = mount('<a href="#more">More</a><form><button>Search</button></form><p>kept</p>')
     [-> { root.get_by_role("link").click }, -> { root.get_by_role("button").click }].each do |visit|

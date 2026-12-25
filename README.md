@@ -133,6 +133,7 @@ can run. Use `page` for the underlying Playwright page.
 ```ruby
 mount(DisclosureComponent.new(summary: "Details")) { "Body" }
 mount(partial: "todos/todo", locals: { todo: todo })
+mount(template: "todos/index", assigns: { todos: Todo.all }) # @todos in the view
 mount(inline: "<%= render CounterComponent.new %>")
 mount '<div data-controller="clock"></div>'
 mount CounterComponent.new, navigate: true

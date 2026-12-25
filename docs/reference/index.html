@@ -155,6 +155,7 @@ trusted HTML. It replaces the contents of <code>#prova-root</code>. Scripts in t
 can run. Use <code>page</code> for the underlying Playwright page.</p>
 <pre><code class="language-ruby">mount(DisclosureComponent.new(summary: &quot;Details&quot;)) { &quot;Body&quot; }
 mount(partial: &quot;todos/todo&quot;, locals: { todo: todo })
+mount(template: &quot;todos/index&quot;, assigns: { todos: Todo.all }) # @todos in the view
 mount(inline: &quot;&lt;%= render CounterComponent.new %&gt;&quot;)
 mount '&lt;div data-controller=&quot;clock&quot;&gt;&lt;/div&gt;'
 mount CounterComponent.new, navigate: true

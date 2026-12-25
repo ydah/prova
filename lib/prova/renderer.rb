@@ -12,8 +12,12 @@ module Prova
       @variants = []
     end
 
-    def render(renderable = nil, **options, &block)
+    def render(renderable = nil, assigns: {}, **options, &block)
       kept = controller.instance_variables
+      raise ArgumentError, "mount does not use #{options.keys.join(", ")} with a component or HTML" if renderable && options.any?
+
+      # A view gets the instance variables of its controller.
+      assigns.each { |name, value| controller.instance_variable_set("@#{name}", value) }
       case renderable
       when String then renderable
       when nil then view_context.render(**options, &block)
