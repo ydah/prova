@@ -855,6 +855,12 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "warns once about a component mounted outside of a test" do
+    session.start.mount("<p>early</p>")
+    expect { run_test { session.mount("<p>in time</p>") } }.to output(/\A\[prova\] .*before\(:all\).*\n\z/).to_stderr
+    expect { run_test { session.mount("<p>in time</p>") } }.not_to output.to_stderr
+  end
+
   it "says that Rails started without Prova" do
     allow(Rails.application).to receive(:middleware).and_return([])
     expect { session.page }.to raise_error(Prova::Error, /require: false.*RAILS_ENV=test/)

@@ -109,7 +109,7 @@ module Prova
     end
 
     def mount(html, navigate: false, layout: nil)
-      @last_html = html
+      @mounted_early = true unless @testing
       if navigate
         token = MountRegistry.register(html, layout: layout.nil? ? config.layout : layout)
         measure(:navigate) do
@@ -148,6 +148,10 @@ module Prova
       @test_name = name
       @test = Object.new
       @artifact_dir = nil
+      if @mounted_early
+        warn "[prova] A component mounted outside of a test, such as in before(:all), does not stay on the page. Mount it in each test"
+        @mounted_early = false
+      end
       start
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)

@@ -35,6 +35,7 @@
 - Report a test process that dies during a watch run, instead of waiting without a message
 - Save the browser console as `console.log` when a test fails
 - Name the style sheets and scripts that the page does not load, such as those on an `asset_host`
+- Warn about a component mounted outside of a test, such as in `before(:all)`
 - Explain why the harness does not load if `config.hosts` or `config.force_ssl` blocks it, if the app redirects it, or if Rails started without Prova
 - Keep the artifacts of failing tests that have the same description, such as those of a shared group
 - Keep the artifacts of failing RSpec examples without a description, such as `it { is_expected.to have_text("1") }`
