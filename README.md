@@ -105,6 +105,25 @@ class CounterTest < Prova::TestCase
 end
 ```
 
+## Coming from Capybara
+
+In these examples, `root` is the locator that `mount` returns. As in Capybara, actions and matchers wait for the element.
+
+| Capybara | Prova |
+| --- | --- |
+| `click_on "Save"` | `root.get_by_role("button", name: "Save").click` |
+| `fill_in "Name", with: "Alice"` | `root.get_by_label("Name").fill("Alice")` |
+| `select "M", from: "Size"` | `root.get_by_label("Size").select_option(label: "M")` |
+| `check "Agree"` | `root.get_by_label("Agree").check` |
+| `find(".note")` | `root.locator(".note")` |
+| `within(".card") { click_on "Delete" }` | `root.locator(".card").get_by_role("button", name: "Delete").click` |
+| `accept_confirm { ... }` | `page.once("dialog", ->(dialog) { dialog.accept })` before the action |
+| `expect(page).to have_text("Hello")` | `expect(root).to contain_text("Hello")` |
+| `expect(page).to have_css(".note")` | `expect(root.locator(".note")).to be_visible` |
+| `expect(page).to have_no_css(".note")` | `expect(root.locator(".note")).to have_count(0)` |
+
+`have_text` compares the whole text of an element, and `have_css` compares a CSS property.
+
 ## Mount components and HTML
 
 `mount` accepts ViewComponent and Phlex objects, partials, inline ERB and

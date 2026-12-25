@@ -13,8 +13,19 @@ module Prova
     def self.assert(target, timeout, negated, name, *args, **kwargs)
       # The client takes the value of an attribute only as a keyword.
       *args, kwargs[:value] = args if name.end_with?("to_have_attribute") && args.length == 2
+      check_target(target, name)
       target._assertions(timeout, negated, nil).public_send(name, *args, **kwargs)
     end
+
+    def self.check_target(target, name)
+      accepted = { Playwright::Locator => Playwright::LocatorAssertions, Playwright::Page => Playwright::PageAssertions }
+                 .select { |_, assertions| assertions.method_defined?(name) }.keys
+      return if accepted.empty? || accepted.any? { |type| target.is_a?(type) }
+
+      subject = accepted.include?(Playwright::Locator) ? "an element. Pass the locator that `mount` returns" : "the page. Pass `page`"
+      raise Error, "#{name.to_s.sub(/\A(?:not_)?to_/, "")} checks #{subject} instead of a #{target.class}"
+    end
+    private_class_method :check_target
 
     # RSpec evaluates the parts of a compound matcher again to build its failure message.
     # Repeat a failure instead of waiting for the element once more.

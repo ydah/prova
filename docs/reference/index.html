@@ -23,6 +23,7 @@
       <a href="#install">Installation</a>
       <a href="#rspec">RSpec</a>
       <a href="#minitest">Minitest</a>
+      <a href="#capybara">Coming from Capybara</a>
       <a href="#mount">Mounting components</a>
       <a href="#sign-in">Signing in</a>
       <a href="#isolation">Isolation and settings</a>
@@ -95,6 +96,59 @@ class CounterTest &lt; Prova::TestCase
   end
 end
 </code></pre>
+<h2 id="capybara">Coming from Capybara</h2>
+<p>In these examples, <code>root</code> is the locator that <code>mount</code> returns. As in Capybara, actions and matchers wait for the element.</p>
+<table>
+<thead>
+<tr>
+<th>Capybara</th>
+<th>Prova</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>click_on &quot;Save&quot;</code></td>
+<td><code>root.get_by_role(&quot;button&quot;, name: &quot;Save&quot;).click</code></td>
+</tr>
+<tr>
+<td><code>fill_in &quot;Name&quot;, with: &quot;Alice&quot;</code></td>
+<td><code>root.get_by_label(&quot;Name&quot;).fill(&quot;Alice&quot;)</code></td>
+</tr>
+<tr>
+<td><code>select &quot;M&quot;, from: &quot;Size&quot;</code></td>
+<td><code>root.get_by_label(&quot;Size&quot;).select_option(label: &quot;M&quot;)</code></td>
+</tr>
+<tr>
+<td><code>check &quot;Agree&quot;</code></td>
+<td><code>root.get_by_label(&quot;Agree&quot;).check</code></td>
+</tr>
+<tr>
+<td><code>find(&quot;.note&quot;)</code></td>
+<td><code>root.locator(&quot;.note&quot;)</code></td>
+</tr>
+<tr>
+<td><code>within(&quot;.card&quot;) { click_on &quot;Delete&quot; }</code></td>
+<td><code>root.locator(&quot;.card&quot;).get_by_role(&quot;button&quot;, name: &quot;Delete&quot;).click</code></td>
+</tr>
+<tr>
+<td><code>accept_confirm { ... }</code></td>
+<td><code>page.once(&quot;dialog&quot;, -&gt;(dialog) { dialog.accept })</code> before the action</td>
+</tr>
+<tr>
+<td><code>expect(page).to have_text(&quot;Hello&quot;)</code></td>
+<td><code>expect(root).to contain_text(&quot;Hello&quot;)</code></td>
+</tr>
+<tr>
+<td><code>expect(page).to have_css(&quot;.note&quot;)</code></td>
+<td><code>expect(root.locator(&quot;.note&quot;)).to be_visible</code></td>
+</tr>
+<tr>
+<td><code>expect(page).to have_no_css(&quot;.note&quot;)</code></td>
+<td><code>expect(root.locator(&quot;.note&quot;)).to have_count(0)</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>have_text</code> compares the whole text of an element, and <code>have_css</code> compares a CSS property.</p>
 <h2 id="mount">Mount components and HTML</h2>
 <p><code>mount</code> accepts ViewComponent and Phlex objects, partials, inline ERB and
 trusted HTML. It replaces the contents of <code>#prova-root</code>. Scripts in the HTML

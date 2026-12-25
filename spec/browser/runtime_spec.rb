@@ -1,6 +1,14 @@
 require "rails_helper"
 
 RSpec.describe "Browser runtime", isolation: :context do
+  it "says what a matcher checks if it gets something else" do
+    root = mount("<p>text</p>")
+    expect { expect(page).to have_text("text") }.to raise_error(Prova::Error, /have_text checks an element.*mount/)
+    expect { expect_element(page).not_to_be_visible }.to raise_error(Prova::Error, /be_visible checks an element/)
+    expect { expect(root).to have_title("x") }.to raise_error(Prova::Error, /have_title checks the page/)
+    expect { expect(root.inner_text).to have_text("text") }.to raise_error(Prova::Error, /have_text checks an element.*String/)
+  end
+
   it "names the style sheets and scripts that did not load, once" do
     fail_to_load = <<~JS
       () => new Promise((resolve) => {
