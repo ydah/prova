@@ -31,6 +31,13 @@ module Prova
       end
     end)
 
+    # The last listener can go away after the client finds it and before another thread calls it.
+    Playwright::EventEmitterProxy.prepend(Module.new do
+      def emit(event, *args)
+        super.tap { |heard| @impl.emit("prova_unheard", *args) if event == "dialog" && !heard }
+      end
+    end)
+
     HARNESS_PATH = "/__prova__/harness"
     ROOT = "#prova-root"
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
@@ -325,6 +332,7 @@ module Prova
       @context.on("page", lambda do |page|
         %w[websocket worker].each { |event| page.on(event, method(:watch_events)) }
         page.on("prova_handler", ->(future) { @futures << future })
+        page.on("prova_unheard", method(:release))
         watch_handlers(page)
       end)
       watch_settings(@context)

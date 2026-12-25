@@ -339,6 +339,18 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "closes a dialog whose listener is removed before the client calls it" do
+    run_test do |page|
+      accept = ->(dialog) { dialog.accept }
+      page.on("dialog", accept)
+      page.instance_variable_get(:@impl).define_singleton_method(:perform_event_emitter_callback) do |event, *args|
+        page.off("dialog", accept) if event == "dialog"
+        super(event, *args)
+      end
+      expect(Timeout.timeout(5) { page.evaluate("confirm('Anyone?')") }).to be(false)
+    end
+  end
+
   it "closes a dialog that no handler answered" do
     opened = Queue.new
     ignore = ->(dialog) { opened << dialog.message }
