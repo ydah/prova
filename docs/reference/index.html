@@ -112,7 +112,8 @@ Prova serves the harness at <code>/__prova__/harness</code> only in the Rails te
 environment. Rendering uses a test request whose host is Prova's server, so links and
 frames built with <code>_url</code> helpers load in the browser. Use a system test for sign-in
 forms or navigation across pages.</p>
-<p>With ViewComponent, use <code>with_request_url</code>, <code>with_controller_class</code> or
+<p>Prova works with ViewComponent 3.27 and 4.
+With ViewComponent, use <code>with_request_url</code>, <code>with_controller_class</code> or
 <code>with_variant</code> around a mount. Prova keeps ViewComponent's test helpers on a
 separate object so their <code>page</code> method cannot replace Playwright's.</p>
 <pre><code class="language-ruby">with_request_url(&quot;/todos?x=1&quot;) { mount CounterComponent.new }

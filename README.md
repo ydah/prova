@@ -127,6 +127,7 @@ environment. Rendering uses a test request whose host is Prova's server, so link
 frames built with `_url` helpers load in the browser. Use a system test for sign-in
 forms or navigation across pages.
 
+Prova works with ViewComponent 3.27 and 4.
 With ViewComponent, use `with_request_url`, `with_controller_class` or
 `with_variant` around a mount. Prova keeps ViewComponent's test helpers on a
 separate object so their `page` method cannot replace Playwright's.
