@@ -881,6 +881,14 @@ RSpec.describe Prova::Session do
     expect([first, second].map { |path| File.read(path) }).to eq(%w[a_spec.rb b_spec.rb])
   end
 
+  it "keeps the artifacts of failing tests with the same name in one file, such as those of a shared group" do
+    config.artifacts_dir = @browser_dir
+    config.trace = :on
+    saved = %w[first second].map { |html| run_test("shared", failed: true) { session.mount(html) }.artifacts }
+    expect(saved.map { |paths| paths.map { |path| File.dirname(path) }.uniq.size }).to eq([1, 1])
+    expect(saved.map { |paths| File.read(paths.grep(/dom\.html/).first) }).to eq(%w[first second])
+  end
+
   it "saves the console after a failing test closes the page" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir

@@ -36,7 +36,7 @@
 - Save the browser console as `console.log` when a test fails
 - Name the style sheets and scripts that the page does not load, such as those on an `asset_host`
 - Explain why the harness does not load if `config.hosts` or `config.force_ssl` blocks it, or if the app redirects it
-- Keep the artifacts of failing tests that have the same description in different files
+- Keep the artifacts of failing tests that have the same description, such as those of a shared group
 - Keep the artifacts of failing RSpec examples without a description, such as `it { is_expected.to have_text("1") }`
 - Save the actual image and the diff of a screenshot in the same directories as its baseline, so that files with the same name do not overwrite them
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action

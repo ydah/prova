@@ -143,6 +143,7 @@ module Prova
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       @test = Object.new
+      @artifact_dir = nil
       start
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
@@ -591,8 +592,13 @@ module Prova
     end
 
     def artifact_dir(name)
-      slug = name.to_s.gsub(/[^\p{Alnum}_-]+/, "_")[0, 60]
-      File.join(config.artifacts_dir, "#{slug}-#{Digest::SHA256.hexdigest("#{@unit} #{name}")[0, 10]}")
+      @artifact_dir ||= begin
+        slug = name.to_s.gsub(/[^\p{Alnum}_-]+/, "_")[0, 60]
+        path = File.join(config.artifacts_dir, "#{slug}-#{Digest::SHA256.hexdigest("#{@unit} #{name}")[0, 10]}")
+        # Tests in one file can have the same name, such as those of a shared group.
+        count = (@artifact_counts ||= Hash.new(0))[path] += 1
+        count == 1 ? path : "#{path}-#{count}"
+      end
     end
 
     def warn_unsettled(reason)
