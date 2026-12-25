@@ -256,6 +256,22 @@ Use `PROVA_STATS=1` to print timings at shutdown. Set `PROVA_CHANNEL=chrome`
 or `PROVA_EXECUTABLE_PATH` to use an installed browser. Set `PLAYWRIGHT_CLI`
 to override the default driver at `./node_modules/.bin/playwright`.
 
+`page.evaluate` has no time limit, so a script that never finishes blocks the whole run. Limit each test on CI, where no debugger waits for you. The test then fails, and the next one runs:
+
+```ruby
+# RSpec, in spec/rails_helper.rb after require "prova/rspec"
+RSpec.configure do |config|
+  config.around(:each, type: :browser) do |example|
+    Timeout.timeout(60, Prova::Error, "The test took more than 60 seconds") { example.run }
+  end
+end if ENV["CI"]
+
+# Minitest, in test/test_helper.rb after require "prova/minitest"
+class Prova::TestCase
+  def run = Timeout.timeout(60, Prova::Error, "The test took more than 60 seconds") { super }
+end if ENV["CI"]
+```
+
 ## Check accessibility
 
 Install [axe-core](https://github.com/dequelabs/axe-core) with

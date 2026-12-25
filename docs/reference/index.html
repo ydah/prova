@@ -278,6 +278,19 @@ npx playwright show-trace tmp/prova/TEST_DIRECTORY/trace.zip
 Use <code>PROVA_STATS=1</code> to print timings at shutdown. Set <code>PROVA_CHANNEL=chrome</code>
 or <code>PROVA_EXECUTABLE_PATH</code> to use an installed browser. Set <code>PLAYWRIGHT_CLI</code>
 to override the default driver at <code>./node_modules/.bin/playwright</code>.</p>
+<p><code>page.evaluate</code> has no time limit, so a script that never finishes blocks the whole run. Limit each test on CI, where no debugger waits for you. The test then fails, and the next one runs:</p>
+<pre><code class="language-ruby"># RSpec, in spec/rails_helper.rb after require &quot;prova/rspec&quot;
+RSpec.configure do |config|
+  config.around(:each, type: :browser) do |example|
+    Timeout.timeout(60, Prova::Error, &quot;The test took more than 60 seconds&quot;) { example.run }
+  end
+end if ENV[&quot;CI&quot;]
+
+# Minitest, in test/test_helper.rb after require &quot;prova/minitest&quot;
+class Prova::TestCase
+  def run = Timeout.timeout(60, Prova::Error, &quot;The test took more than 60 seconds&quot;) { super }
+end if ENV[&quot;CI&quot;]
+</code></pre>
 <h2 id="accessibility">Check accessibility</h2>
 <p>Install <a href="https://github.com/dequelabs/axe-core">axe-core</a> with
 <code>npm install --save-dev axe-core</code>, then check an element and its descendants. Pass <code>page</code>
