@@ -854,6 +854,14 @@ RSpec.describe Prova::Session do
     expect(result.server_errors).to match([an_instance_of(NotImplementedError)])
   end
 
+  it "keeps the artifacts of failing tests with the same name in different files" do
+    config.artifacts_dir = @browser_dir
+    first, second = %w[a_spec.rb b_spec.rb].map do |unit|
+      run_test(unit: unit, failed: true) { session.mount(unit) }.artifacts.grep(/dom\.html/).first
+    end
+    expect([first, second].map { |path| File.read(path) }).to eq(%w[a_spec.rb b_spec.rb])
+  end
+
   it "saves the console after a failing test closes the page" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir

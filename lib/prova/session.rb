@@ -575,7 +575,7 @@ module Prova
 
     def artifact_dir(name)
       slug = name.to_s.gsub(/[^\p{Alnum}_-]+/, "_")[0, 60]
-      File.join(config.artifacts_dir, "#{slug}-#{Digest::SHA256.hexdigest(name)[0, 10]}")
+      File.join(config.artifacts_dir, "#{slug}-#{Digest::SHA256.hexdigest("#{@unit} #{name}")[0, 10]}")
     end
 
     def warn_unsettled(reason)

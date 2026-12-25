@@ -27,6 +27,7 @@
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Report a test process that dies during a watch run, instead of waiting without a message
 - Save the browser console as `console.log` when a test fails
+- Keep the artifacts of failing tests that have the same description in different files
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
 - Report errors raised in Action Cable connections and channels
