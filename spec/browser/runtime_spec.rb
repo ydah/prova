@@ -1,6 +1,21 @@
 require "rails_helper"
 
 RSpec.describe "Browser runtime", isolation: :context do
+  it "names the style sheets and scripts that did not load, once" do
+    fail_to_load = <<~JS
+      () => new Promise((resolve) => {
+        const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/missing.css" });
+        link.onerror = () => resolve(null);
+        document.head.append(link);
+      })
+    JS
+    mount "<p>before</p>"
+    page.evaluate(fail_to_load)
+    expect { mount "<p>after</p>" }.to output(%r{\A\[prova\] The page did not load http://\S+/missing\.css\n\z}).to_stderr
+    page.evaluate(fail_to_load)
+    expect { mount "<p>after</p>" }.not_to output.to_stderr
+  end
+
   it "warns once when it cannot check Stimulus connections" do
     page.evaluate("delete window.Stimulus")
     expect { mount '<section data-controller="disclosure"></section>' }.to output(/window.Stimulus/).to_stderr

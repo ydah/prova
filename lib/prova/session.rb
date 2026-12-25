@@ -602,6 +602,11 @@ module Prova
       elsif reason&.start_with?("frame:")
         id, src = reason.delete_prefix("frame:").split(" ", 2)
         warn "[prova] Turbo Frame #{id.inspect} did not load #{src}"
+      elsif reason&.start_with?("files:")
+        urls = reason.delete_prefix("files:").split - (@unloaded ||= [])
+        @unloaded += urls
+        rest = " and #{urls.size - 3} more" if urls.size > 3
+        warn "[prova] The page did not load #{urls.first(3).join(", ")}#{rest}" if urls.any?
       elsif reason
         warn "[prova] Timed out after #{config.settle_timeout}ms waiting for #{reason}"
       end
