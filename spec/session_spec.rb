@@ -841,8 +841,8 @@ RSpec.describe Prova::Session do
       root.get_by_role("button").click
     end
     expect(result.js_errors).to match([/broken connect/, /broken action/])
-    # WebKit sends the location of the second throw instead of the original stack.
-    expect(result.js_errors).to all(include("broken_controller")) unless config.browser == :webkit
+    expect(result.js_errors).to all(match(/\A.+\n +at .*broken_controller/))
+    expect(result.js_errors.map { |error| error.lines(chomp: true).tally.values.max }).to eq([1, 1])
   end
 
   it "reports a harness that fails to render once" do

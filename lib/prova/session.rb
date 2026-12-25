@@ -512,7 +512,9 @@ module Prova
     def record(list, entry) = @lock.synchronize { list << entry }
 
     def describe_error(error)
-      [error.message, *error.stack.to_s.lines(chomp: true).grep(/\A\s+at /).first(5)].join("\n")
+      # The stack repeats the message.
+      stack = error.stack.to_s.lines(chomp: true) - error.message.lines(chomp: true)
+      [error.message, *stack.grep(/\A\s+at (?!.*web-inspector:)/).first(5)].join("\n")
     end
 
     def open_page
