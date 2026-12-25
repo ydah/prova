@@ -200,8 +200,8 @@ Prova clears cookies after each test.</p>
 <h2 id="isolation">Isolation and configuration</h2>
 <p>Each test process owns a browser session. Use process-based parallelism.
 Prova clears the mounted DOM, cookies and local and session storage after
-each test, moves the mouse out of the page, and removes <code>page.on</code> and <code>page.once</code> handlers. Timers, DOM event listeners, module state and styles added to the
-document head can survive page reuse.
+each test, moves the mouse out of the page, and removes <code>page.on</code> and <code>page.once</code> handlers. Timers, DOM event listeners, JavaScript state and changes to
+style sheets can survive page reuse. Use <code>isolation: :test</code> for tests that leave them.
 Popups close after each test. If a test changes the viewport,
 emulated media or the page outside <code>#prova-root</code>, or leaves a WebSocket open, Prova loads the page again.
 If a test changes routes, the clock or other page settings,
@@ -225,11 +225,11 @@ test starts in a new browser context. Set isolation to <code>none</code> to keep
 </tr>
 <tr>
 <td><code>test</code></td>
-<td>Reload before each test</td>
+<td>Reload before and after each test</td>
 </tr>
 <tr>
 <td><code>context</code></td>
-<td>Open a new browser context for each test</td>
+<td>Open a new browser context for each test, and reload after it</td>
 </tr>
 </tbody>
 </table>

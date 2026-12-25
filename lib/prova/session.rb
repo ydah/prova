@@ -147,7 +147,7 @@ module Prova
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
       replace_context if @context_stale && previous == :none && @isolation != :none
-      isolate(unit)
+      isolate(unit, previous)
       @context.tracing.start_chunk(title: name) if tracing?
       track_changes
     end
@@ -515,8 +515,9 @@ module Prova
       page
     end
 
-    def isolate(unit)
-      changed = unit != @unit
+    def isolate(unit, previous)
+      # A test with a page of its own does not share it with the next test either.
+      changed = unit != @unit || %i[test context].include?(previous)
       @unit = unit
       return unless @page
 

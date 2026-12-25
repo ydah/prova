@@ -848,6 +848,13 @@ RSpec.describe Prova::Session do
     expect(result.server_errors.map(&:message)).to match([/missing/])
   end
 
+  %i[test context].each do |isolation|
+    it "does not leave the state of a test with isolation #{isolation} to the next test" do
+      run_test(isolation: isolation) { |page| page.evaluate("() => { window.left = 1 }") }
+      run_test { |page| expect(page.evaluate("window.left ?? null")).to be_nil }
+    end
+  end
+
   it "says that the app blocks or redirects the harness" do
     answer = nil
     allow(Prova).to receive(:harness_controller).and_return(double(action: ->(env) { answer.call(env) }))
