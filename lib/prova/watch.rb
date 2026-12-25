@@ -89,7 +89,12 @@ module Prova
     def run_tests(files)
       files.group_by { |file| file.start_with?("spec/") }.flat_map do |rspec, paths|
         IO.pipe do |reader, writer|
+          # Listen reads directories on another thread. If the fork copies one that is locked, closing it blocks forever.
+          # Keep the garbage collector away from the copies.
+          GC.disable
           pid = fork do
+            @inherited = ObjectSpace.each_object(Dir).to_a
+            GC.enable
             reader.close
             $stdout.sync = true
             ARGV.clear
@@ -98,6 +103,7 @@ module Prova
             writer.write(JSON.generate(failures))
             exit! 0
           end
+          GC.enable
           writer.close
           result = reader.read
           status = Process.wait2(pid).last
@@ -106,6 +112,7 @@ module Prova
           puts "[prova] The test process ended early (#{status}). f: run its files again"
           paths
         rescue Interrupt
+          GC.enable
           # Ctrl-C reaches both processes. Let the tests finish before the browser stops.
           writer.close
           reader.read

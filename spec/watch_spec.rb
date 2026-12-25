@@ -87,6 +87,22 @@ RSpec.describe Prova::Watch do
     end
   end
 
+  it "finishes the tests if another thread reads a directory during the fork" do
+    skip unless Process.respond_to?(:fork)
+    File.write(counter, 'RSpec.describe("counter") { it("frees memory") { 3.times { GC.start } } }')
+    FileUtils.mkdir("many")
+    300.times { |i| FileUtils.touch("many/#{i}") }
+    script = <<~RUBY
+      require "rspec/core"
+      Thread.new { loop { Dir.entries("many") } }
+      40.times { Prova::Watch.new.send(:run_tests, ["#{counter}"]) }
+    RUBY
+    pid = spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", script, out: File::NULL, pgroup: true)
+    expect(Process.detach(pid).join(60)&.value).to be_success
+  ensure
+    Process.kill(:KILL, -pid) rescue nil
+  end
+
   it "says so when the test process dies, and runs the same files again" do
     skip unless Process.respond_to?(:fork)
     File.write(counter, "Process.kill(:KILL, Process.pid)")

@@ -15,6 +15,7 @@
 - Load the page again after a component changes the attributes of `#prova-root`, such as `inert` or `class`
 - Load the page again after a test with `isolation: :test` or `:context`, so that its state does not reach a test without it
 - Wait for the tests in watch mode if Ctrl-C arrives just after they start
+- Fix a test process that never ends in watch mode if it starts while Listen reads a directory
 - Wait for Turbo Stream subscriptions after mounting
 - Apply Turbo Streams before `render_turbo_stream` returns
 - Load Playwright, Puma and ChunkyPNG only for browser tests
