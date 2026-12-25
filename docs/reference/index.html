@@ -198,7 +198,8 @@ end
 <p>Other Warden apps can use <code>login_as</code> from <code>Warden::Test::Helpers</code>.
 Prova clears cookies after each test.</p>
 <h2 id="isolation">Isolation and configuration</h2>
-<p>Each test process owns a browser session. Use process-based parallelism.
+<p>Each test process owns a browser session. Use process-based parallelism,
+such as <code>parallelize(workers: 2)</code> in Minitest.
 Prova clears the mounted DOM, cookies and local and session storage after
 each test, moves the mouse out of the page, and removes <code>page.on</code> and <code>page.once</code> handlers. Timers, DOM event listeners, JavaScript state and changes to
 style sheets can survive page reuse. Use <code>isolation: :test</code> for tests that leave them.
