@@ -87,6 +87,12 @@ RSpec.describe Prova::Watch do
     end
   end
 
+  it "says so when the test process dies, and runs the same files again" do
+    skip unless Process.respond_to?(:fork)
+    File.write(counter, "Process.kill(:KILL, Process.pid)")
+    expect { expect(watch.send(:run_tests, [counter])).to eq([counter]) }.to output(/test process ended early.*SIGKILL.*f: run/).to_stdout
+  end
+
   it "waits for the running tests after Ctrl-C" do
     skip unless Process.respond_to?(:fork)
     FileUtils.rm([mini, other])

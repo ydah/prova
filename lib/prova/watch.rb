@@ -100,7 +100,11 @@ module Prova
           end
           writer.close
           result = read_result(reader, pid)
-          Process.wait2(pid).last.success? && !result.empty? ? JSON.parse(result) : paths
+          status = Process.wait2(pid).last
+          next JSON.parse(result) if status.success? && !result.empty?
+
+          puts "[prova] The test process ended early (#{status}). f: run its files again"
+          paths
         end
       end
     end

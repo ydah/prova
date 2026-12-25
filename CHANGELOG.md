@@ -25,6 +25,7 @@
 - Rerun browser tests in watch mode after edits to helpers, factories and fixtures in `spec` and `test`
 - Restart the watcher when `BUNDLE_PATH` or `BUNDLE_GEMFILE` is set in the environment, instead of exiting
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
+- Report a test process that dies during a watch run, instead of waiting without a message
 - Save the browser console as `console.log` when a test fails
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Include stack traces in JavaScript errors and report errors from popups
