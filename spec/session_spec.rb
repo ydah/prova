@@ -814,6 +814,28 @@ RSpec.describe Prova::Session do
     run_test(isolation: :none) { |page| expect(page.evaluate("innerWidth")).to eq(300) }
   end
 
+  {
+    "a Turbo visit" => ->(_) { session.mount('<a href="/todos">Todos</a>').get_by_role("link").click },
+    "the response to a form" => lambda do |_|
+      session.mount('<form action="/todos" method="post"><button>Send</button></form>').get_by_role("button").click
+    end,
+    "another page" => ->(page) { page.goto("/up") }
+  }.each do |name, visit|
+    it "keeps the browser page after a test that shows #{name}" do
+      first = nil
+      run_test do |page|
+        first = page
+        instance_exec(page, &visit)
+        page.wait_for_function("() => !document.querySelector('#prova-root')")
+      end
+      run_test do |page|
+        expect(page).to be(first)
+        expect(session.mount("<p>next</p>").inner_text).to eq("next")
+        expect(page.url).to end_with("/__prova__/harness")
+      end
+    end
+  end
+
   ["location.href = '/up'", "Turbo.visit('/up')"].each do |navigation|
     it "does not let #{navigation} reach the next test" do
       8.times do |index|
@@ -863,16 +885,26 @@ RSpec.describe Prova::Session do
     run_test(isolation: :test) { |page| expect(page.locator("#prova-root").inner_html).to eq("") }
   end
 
-  it "warns once if Turbo drops a response because the layouts have different assets" do
-    visit = lambda do |page|
+  it "warns once if Turbo drops the response to a form because the layouts have different assets" do
+    respond = lambda do |page, status|
       page.route("**/up", lambda { |route, _request|
-        route.fulfill(contentType: "text/html", body: '<head><link rel="stylesheet" href="/other.css" data-turbo-track="reload"></head><h1>up</h1>')
+        route.fulfill(status: status, contentType: "text/html", body: '<head><link rel="stylesheet" href="/other.css" data-turbo-track="reload"></head><h1>up</h1>')
       })
+    end
+    visit = lambda do |page|
+      respond.(page, 200)
       session.mount('<a href="/up">Up</a>').get_by_role("link").click
       page.locator("h1").wait_for
     end
-    expect { run_test(&visit) }.to output(/\[prova\].*data-turbo-track/).to_stderr
+    submit = lambda do |page|
+      respond.(page, 422)
+      root = session.mount('<form action="/up" method="post"><button>Send</button></form>')
+      page.expect_event("load") { root.get_by_role("button").click }
+    end
+    # The browser loads the page of the link as usual.
     expect { run_test(&visit) }.not_to output(/data-turbo-track/).to_stderr
+    expect { run_test(&submit) }.to output(/\[prova\].*data-turbo-track/).to_stderr
+    expect { run_test(&submit) }.not_to output(/data-turbo-track/).to_stderr
   end
 
   it "warns once about a component mounted outside of a test" do
