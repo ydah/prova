@@ -100,6 +100,8 @@ RSpec.describe "mount に渡せるもの" do
       </script>
     HTML
     mount("<input autofocus>")
+    # The browser focuses a field by itself once for each page, in a later frame.
+    page.evaluate("() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))))")
     2.times do
       expect(mount(form).locator("#name")).to be_focused
       expect(page.evaluate("focused")).to eq(1)
