@@ -855,6 +855,11 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "does not show the component of the last test when it loads the page again" do
+    run_test(isolation: :test) { session.mount("<p>last</p>") }
+    run_test(isolation: :test) { |page| expect(page.locator("#prova-root").inner_html).to eq("") }
+  end
+
   it "warns once about a component mounted outside of a test" do
     session.start.mount("<p>early</p>")
     expect { run_test { session.mount("<p>in time</p>") } }.to output(/\A\[prova\] .*before\(:all\).*\n\z/).to_stderr

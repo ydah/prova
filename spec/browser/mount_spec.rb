@@ -110,6 +110,19 @@ RSpec.describe "mount に渡せるもの" do
     expect(own.get_by_role("button")).to be_focused
   end
 
+  it "keeps the component when a link, a form or a reload visits the page again" do
+    root = mount('<a href="#more">More</a><form><button>Search</button></form><p>kept</p>')
+    [-> { root.get_by_role("link").click }, -> { root.get_by_role("button").click }].each do |visit|
+      page.evaluate("() => { window.visited = false; addEventListener('turbo:load', () => { window.visited = true }, { once: true }) }")
+      visit.call
+      page.wait_for_function("() => window.visited")
+      expect(root).to contain_text("kept")
+    end
+    page.reload
+    expect(root).to contain_text("kept")
+    expect(mount("<p>next</p>")).to have_text("next")
+  end
+
   it "keeps table rows and cells, and runs their scripts" do
     root = mount(<<~HTML)
       <!-- row -->

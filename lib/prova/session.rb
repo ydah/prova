@@ -119,6 +119,7 @@ module Prova
       else
         measure(:mount) do
           ensure_on_harness
+          MountRegistry.current = html
           warn_unsettled page.evaluate(
             "([html, timeout]) => window.__prova__.mount(html, { timeout })",
             arg: [html, config.settle_timeout]
@@ -546,6 +547,7 @@ module Prova
     end
 
     def load_harness(page)
+      MountRegistry.current = nil
       # The layout can show the user of this test.
       @personal = @context.cookies.any? || WardenSession.pending?
       response = page.goto(HARNESS_PATH)

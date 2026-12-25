@@ -6,6 +6,9 @@ module Prova
     @mutex = Mutex.new
 
     class << self
+      # The component on the harness. Turbo and reloads fetch the page again during a test.
+      attr_accessor :current
+
       def register(html, layout:)
         token = SecureRandom.hex(8)
         @mutex.synchronize { @entries[token] = { html: html, layout: layout } }
@@ -44,7 +47,7 @@ module Prova
       def self.name = "Prova::HarnessController"
 
       def show
-        render html: helpers.tag.div(id: "prova-root"), layout: Prova.config.layout
+        render html: helpers.tag.div(Prova::MountRegistry.current&.html_safe, id: "prova-root"), layout: Prova.config.layout
       end
 
       def mounted
