@@ -37,6 +37,8 @@
 - Save the browser console as `console.log` when a test fails
 - Name the style sheets and scripts that the page does not load, such as those on an `asset_host`
 - Keep the component on the page when Turbo visits the page again, such as after a click on `<a href="#tab">`, and when the page reloads or the browser goes back to it
+- Copy the asset tags of the application layout with `prova:install --layout`. Turbo dropped form responses and visits, because the tags in the generated layout were different
+- Warn when Turbo drops a response because `config.layout` has other `data-turbo-track` tags
 - Warn about a component mounted outside of a test, such as in `before(:all)`
 - Explain which object a matcher checks, for example after `expect(page).to have_text("Hello")`
 - Show the file and line of an error in a Stimulus controller on WebKit too

@@ -341,7 +341,13 @@ module Prova
       @context.on("weberror", lambda do |event|
         record(@page_errors, describe_error(event.error)) unless @resetting && event.error.message.match?(INTERRUPTED)
       end)
-      @context.on("console", ->(message) { record(@console, "[#{message.type}] #{message.text}") })
+      @context.on("console", lambda do |message|
+        record(@console, "[#{message.type}] #{message.text}")
+        next if @warned_assets || !message.text.start_with?("[prova] Turbo dropped")
+
+        @warned_assets = true
+        warn message.text
+      end)
       @context.on("prova_dialog", lambda do |dialog|
         @dialogs += [dialog]
         release(dialog) if @finishing

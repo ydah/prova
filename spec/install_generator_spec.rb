@@ -42,4 +42,15 @@ RSpec.describe "prova:install" do
     expect(@root.join("app/views/layouts/prova.html.erb").read).to include("stylesheet_link_tag", "javascript_importmap_tags", "yield")
     expect(@root.join("config/initializers/prova.rb").read).to include("Rails.env.test?", 'config.layout = "prova"')
   end
+
+  it "copies the asset tags of the application layout, because Turbo compares them" do
+    layout = @root.join("app/views/layouts/application.html.erb")
+    layout.dirname.mkpath
+    tags = ['<%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>',
+            '<%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>', '<%= vite_client_tag %>']
+    layout.write("<head>\n<%= csrf_meta_tags %>\n#{tags.map { |tag| "    #{tag}\n" }.join}</head><body><%= current_user.name %></body>\n")
+    generate("--layout")
+    copied = @root.join("app/views/layouts/prova.html.erb").read
+    expect(copied.scan(/<%=.*%>/)).to eq([*tags, "<%= yield %>"])
+  end
 end

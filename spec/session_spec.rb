@@ -863,6 +863,18 @@ RSpec.describe Prova::Session do
     run_test(isolation: :test) { |page| expect(page.locator("#prova-root").inner_html).to eq("") }
   end
 
+  it "warns once if Turbo drops a response because the layouts have different assets" do
+    visit = lambda do |page|
+      page.route("**/up", lambda { |route, _request|
+        route.fulfill(contentType: "text/html", body: '<head><link rel="stylesheet" href="/other.css" data-turbo-track="reload"></head><h1>up</h1>')
+      })
+      session.mount('<a href="/up">Up</a>').get_by_role("link").click
+      page.locator("h1").wait_for
+    end
+    expect { run_test(&visit) }.to output(/\[prova\].*data-turbo-track/).to_stderr
+    expect { run_test(&visit) }.not_to output(/data-turbo-track/).to_stderr
+  end
+
   it "warns once about a component mounted outside of a test" do
     session.start.mount("<p>early</p>")
     expect { run_test { session.mount("<p>in time</p>") } }.to output(/\A\[prova\] .*before\(:all\).*\n\z/).to_stderr

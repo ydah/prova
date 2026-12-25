@@ -73,12 +73,18 @@ module Prova
       def create_layout
         return unless options[:layout]
 
+        # Turbo drops a response whose tracked asset tags differ from those on the page.
+        path = File.join(destination_root, "app/views/layouts/application.html.erb")
+        tags = File.exist?(path) ? File.readlines(path, chomp: true).map(&:strip).grep(/\A<%= *(?:stylesheet|javascript|vite)_\w+.*%>\z/) : []
+        if tags.empty?
+          tags = ['<%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>',
+                  '<%= respond_to?(:javascript_importmap_tags) ? javascript_importmap_tags : javascript_include_tag("application", defer: true) %>']
+        end
         create_file "app/views/layouts/prova.html.erb", <<~ERB, skip: true
           <!doctype html>
           <html>
             <head>
-              <%= stylesheet_link_tag :app %>
-              <%= respond_to?(:javascript_importmap_tags) ? javascript_importmap_tags : javascript_include_tag("application", defer: true) %>
+              #{tags.join("\n    ")}
             </head>
             <body><%= yield %></body>
           </html>

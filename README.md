@@ -60,9 +60,10 @@ bin/rails test test/browser
 ```
 
 Use `--layout` if the application layout needs a signed-in user. This creates
-`app/views/layouts/prova.html.erb` and a test-only setting. Adjust its asset
-tags to match your app. Use `--skip-install` to edit `package.json` without
-running npm.
+`app/views/layouts/prova.html.erb` with the asset tags of your application layout,
+and a test-only setting. Keep these tags the same in both layouts, because Turbo
+loads the page again if tags with `data-turbo-track` differ. Use `--skip-install`
+to edit `package.json` without running npm.
 
 Importmap and Propshaft need no build step. With jsbundling-rails and
 cssbundling-rails, run your app's builds before the tests, for example
