@@ -99,22 +99,19 @@ module Prova
             exit! 0
           end
           writer.close
-          result = read_result(reader, pid)
+          result = reader.read
           status = Process.wait2(pid).last
           next JSON.parse(result) if status.success? && !result.empty?
 
           puts "[prova] The test process ended early (#{status}). f: run its files again"
           paths
+        rescue Interrupt
+          # Ctrl-C reaches both processes. Let the tests finish before the browser stops.
+          writer.close
+          reader.read
+          raise
         end
       end
-    end
-
-    # Ctrl-C reaches both processes. Let the tests finish before the browser stops.
-    def read_result(reader, pid)
-      reader.read
-    rescue Interrupt
-      Process.wait(pid)
-      raise
     end
 
     def run_rspec(paths)

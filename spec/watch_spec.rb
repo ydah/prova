@@ -93,20 +93,25 @@ RSpec.describe Prova::Watch do
     expect { expect(watch.send(:run_tests, [counter])).to eq([counter]) }.to output(/test process ended early.*SIGKILL.*f: run/).to_stdout
   end
 
-  it "waits for the running tests after Ctrl-C" do
-    skip unless Process.respond_to?(:fork)
-    FileUtils.rm([mini, other])
-    File.write(counter, 'RSpec.describe("counter") { it("is slow") { puts "started"; sleep 1; puts "ended" } }')
-    output = +""
-    script = "Prova::Watch.new.run; puts 'watch returned'"
-    PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", script) do |reader, writer, _pid|
-      output << reader.readpartial(1024) until output.include?("started")
-      writer << "\u0003"
-      loop { output << reader.readpartial(1024) }
-    rescue EOFError, Errno::EIO
-      nil
+  [0, 0.5].each do |delay|
+    it "waits for the running tests after Ctrl-C, given a parent that resumes #{delay} seconds after the fork" do
+      skip unless Process.respond_to?(:fork)
+      FileUtils.rm([mini, other])
+      File.write(counter, 'RSpec.describe("counter") { it("is slow") { puts "started"; sleep 1; puts "ended" } }')
+      output = +""
+      script = <<~RUBY
+        Prova::Watch.prepend(Module.new { def fork = super.tap { sleep #{delay} } })
+        Prova::Watch.new.run; puts 'watch returned'
+      RUBY
+      PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", script) do |reader, writer, _pid|
+        output << reader.readpartial(1024) until output.include?("started")
+        writer << "\u0003"
+        loop { output << reader.readpartial(1024) }
+      rescue EOFError, Errno::EIO
+        nil
+      end
+      expect(output).to match(/examples?, .*watch returned\s*\z/m)
     end
-    expect(output).to match(/examples?, .*watch returned\s*\z/m)
   end
 
   it "keeps Bundler settings from the environment when it restarts" do
