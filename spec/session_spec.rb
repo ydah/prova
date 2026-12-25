@@ -855,6 +855,11 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "says that Rails started without Prova" do
+    allow(Rails.application).to receive(:middleware).and_return([])
+    expect { session.page }.to raise_error(Prova::Error, /require: false.*RAILS_ENV=test/)
+  end
+
   it "says that the app blocks or redirects the harness" do
     answer = nil
     allow(Prova).to receive(:harness_controller).and_return(double(action: ->(env) { answer.call(env) }))

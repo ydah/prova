@@ -86,6 +86,10 @@ module Prova
     def start
       return self if @started
 
+      unless Rails.application.middleware.include?(Middleware)
+        raise Error, "Rails started without Prova. Remove `require: false` from Prova in the Gemfile, and run the tests with RAILS_ENV=test"
+      end
+
       measure(:server_start) { @server = Server.new(Rails.application).start }
       # Rendering would use up a pending sign-in.
       warm_up = Thread.new { render_harness unless WardenSession.pending? }
