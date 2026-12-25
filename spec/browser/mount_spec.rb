@@ -67,6 +67,23 @@ RSpec.describe "mount に渡せるもの" do
     end
   end
 
+  context "when the last test left the mouse on a button", order: :defined do
+    let(:button) { mount('<style>button:hover { color: rgb(255, 0, 0) }</style><button>save</button>').get_by_role("button") }
+
+    [false, true].each do |reload|
+      it("clicks it, given a harness that changes: #{reload}") do
+        button.click
+        page.evaluate("document.body.dataset.changed = 1") if reload
+      end
+
+      it("starts without :hover, given a harness that changed: #{reload}") do
+        button
+        sleep 0.1
+        expect(page.evaluate("document.querySelector('button').matches(':hover')")).to be(false)
+      end
+    end
+  end
+
   it "focuses the autofocus field on every mount, after its listeners are ready" do
     form = <<~HTML
       <input hidden autofocus><input id="name" autofocus>

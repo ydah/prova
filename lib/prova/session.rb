@@ -246,7 +246,14 @@ module Prova
     def clear_page
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
-      state = within(RESET_TIMEOUT) { @page&.evaluate("() => window.__prova__?.reset()") }
+      hovered, state = within(RESET_TIMEOUT) { @page&.evaluate(<<~JS) }
+        async () => [document.documentElement.matches(":hover"), await window.__prova__?.reset()]
+      JS
+      if hovered && !%w[leaving leftovers].include?(state)
+        # The next component would start with :hover. Waiting for the answer takes a frame.
+        channel = @page.instance_variable_get(:@impl).instance_variable_get(:@channel)
+        channel.async_send_message_to_server("mouseMove", { x: -1, y: -1 })
+      end
       @resetting = true
       case state || ("changed" if @resized || @media_changed || @personal || @page&.workers&.any?)
       when "leaving" then close_page
