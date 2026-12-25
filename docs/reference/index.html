@@ -312,7 +312,7 @@ The first run writes a PNG under <code>__screenshots__</code> beside the test an
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set <code>PROVA_UPDATE_SCREENSHOTS=1</code> for a targeted
 run to replace it. A mismatch saves the actual image and a <code>-diff.png</code> with
-the changed pixels in red under <code>tmp/prova</code>.</p>
+the changed pixels in red under <code>tmp/prova</code>, in the same directories as the baseline.</p>
 <p>Allow small rendering differences with <code>max_diff_pixels</code>. Other options, such
 as <code>mask</code> and <code>style</code>, go to Playwright's screenshot method.</p>
 <pre><code class="language-ruby">expect(button).to match_screenshot(&quot;save&quot;, max_diff_pixels: 20)

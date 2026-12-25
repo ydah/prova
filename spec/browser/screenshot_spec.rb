@@ -44,6 +44,15 @@ RSpec.describe "Screenshot comparison" do
       [screenshot.matches?(box), screenshot.failure_message]
     end
 
+    it "keeps the actual images of files with the same name in different directories" do
+      actual = %w[a b].map do |directory|
+        @file = File.join(Prova.config.artifacts_dir, directory, "box_spec.rb")
+        compare("")
+        compare("border-left: 2px solid #000").last[/Actual image saved to (.+?\.png)/, 1]
+      end
+      expect(actual.uniq.size).to eq(2)
+    end
+
     it "marks changed pixels and accepts up to max_diff_pixels" do
       compare("")
       changed = "border-left: 2px solid #000; box-sizing: border-box"

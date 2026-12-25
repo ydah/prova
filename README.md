@@ -301,7 +301,7 @@ The first run writes a PNG under `__screenshots__` beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set `PROVA_UPDATE_SCREENSHOTS=1` for a targeted
 run to replace it. A mismatch saves the actual image and a `-diff.png` with
-the changed pixels in red under `tmp/prova`.
+the changed pixels in red under `tmp/prova`, in the same directories as the baseline.
 
 Allow small rendering differences with `max_diff_pixels`. Other options, such
 as `mask` and `style`, go to Playwright's screenshot method.

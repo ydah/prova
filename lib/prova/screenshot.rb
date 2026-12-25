@@ -52,7 +52,7 @@ module Prova
       return true unless difference
 
       @differs = true
-      actual = File.join(Prova.config.artifacts_dir, File.basename(@path))
+      actual = File.join(Prova.config.artifacts_dir, File.expand_path(@path).delete_prefix(Dir.pwd))
       FileUtils.mkdir_p(File.dirname(actual))
       File.binwrite(actual, image)
       @failure_message = "Screenshot differs from #{@path} (#{difference}). Actual image saved to #{actual}"
