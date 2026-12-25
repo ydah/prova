@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# Prova uses this renderer in an app without ViewComponent.
+RSpec.describe Prova::Renderer do
+  subject(:renderer) { described_class.new(ApplicationController, host: "127.0.0.1:1234") }
+
+  def render(source) = renderer.render(inline: source)
+
+  before { Rails.application.reload_routes_unless_loaded }
+
+  it "renders with the URL of a request" do
+    source = "<%= request.fullpath %> <%= params[:x] %> <%= url_for(x: 2) %> <%= todos_url %>"
+    renderer.with_request_url("/todos?x=1") do
+      expect(render(source)).to eq("/todos?x=1 1 /todos?x=2 http://127.0.0.1:1234/todos")
+      renderer.with_request_url("/todos") { expect(render("<%= request.fullpath %>")).to eq("/todos") }
+      expect(render("<%= current_page?('/todos') %>")).to eq("true")
+    end
+    expect(render("<%= request.fullpath %>[<%= params[:x] %>]")).to eq("/[]")
+  end
+
+  it "renders with a controller class and a variant" do
+    source = "<%= controller.class %> <%= request.path %> <%= lookup_context.variants.inspect %>"
+    renderer.with_request_url("/todos") do
+      renderer.with_controller_class(TodosController) do
+        renderer.with_variant(:phone) { expect(render(source)).to eq("TodosController /todos [:phone]") }
+      end
+      expect(render(source)).to eq("ApplicationController /todos []")
+    end
+    renderer.with_variant(:phone) do
+      renderer.with_request_url("/todos") { expect(render(source)).to eq("ApplicationController /todos [:phone]") }
+    end
+    expect(render(source)).to eq("ApplicationController / []")
+  end
+end

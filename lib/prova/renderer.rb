@@ -9,6 +9,7 @@ module Prova
     def initialize(controller_class, host:)
       @controller_class = controller_class
       @host = host
+      @variants = []
     end
 
     def render(renderable = nil, **options, &block)
@@ -23,21 +24,54 @@ module Prova
       (controller.instance_variables - kept).each { |name| controller.remove_instance_variable(name) }
     end
 
-    def request
-      @request ||= ActionDispatch::TestRequest.create.tap do |req|
-        req.session = ActionController::TestSession.new
-        req.host = @host
-      end
+    # ViewComponent's test helpers have the same methods.
+    def with_request_url(url)
+      outer = [@request, @controller]
+      path, query = url.split("?", 2)
+      @request = build_request("PATH_INFO" => path, "QUERY_STRING" => query.to_s)
+      @request.path_parameters = Rails.application.routes.recognize_path_with_request(@request, path, {})
+      @controller = nil
+      yield
+    ensure
+      @request, @controller = outer
     end
+
+    def with_controller_class(controller_class)
+      outer = [@controller_class, @controller]
+      @controller_class = controller_class
+      @controller = nil
+      yield
+    ensure
+      @controller_class, @controller = outer
+    end
+
+    def with_variant(*variants)
+      outer = [@variants, @controller]
+      @variants += variants
+      @controller = nil
+      yield
+    ensure
+      @variants, @controller = outer
+    end
+
+    def request = @request ||= build_request
 
     def controller
       @controller ||= @controller_class.new.tap do |c|
         c.request = request
         c.response = ActionDispatch::Response.new
+        c.lookup_context.variants = @variants
       end
     end
 
     private
+
+    def build_request(env = {})
+      ActionDispatch::TestRequest.create(env).tap do |req|
+        req.session = ActionController::TestSession.new
+        req.host = @host
+      end
+    end
 
     def view_context = controller.view_context
   end

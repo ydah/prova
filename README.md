@@ -147,8 +147,8 @@ frames built with `_url` helpers load in the browser. Use a system test for sign
 forms or navigation across pages.
 
 Prova works with ViewComponent 3.27 and 4.
-With ViewComponent, use `with_request_url`, `with_controller_class` or
-`with_variant` around a mount. Prova keeps ViewComponent's test helpers on a
+Use `with_request_url`, `with_controller_class` or `with_variant` around a mount,
+for example if the component calls `url_for` or `current_page?`. Prova keeps ViewComponent's test helpers on a
 separate object so their `page` method cannot replace Playwright's.
 
 ```ruby
