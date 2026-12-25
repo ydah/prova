@@ -206,6 +206,10 @@ end
 <td>Render into the existing harness and return the locator for <code>#prova-root</code>.</td>
 </tr>
 <tr>
+<td><code>mount(template: &quot;todos/index&quot;, assigns: {}, locals: {})</code></td>
+<td>Render a view with its instance variables. <code>partial:</code> and <code>inline:</code> work in the same way.</td>
+</tr>
+<tr>
 <td><code>mount(component, navigate: true, layout: &quot;prova&quot;)</code></td>
 <td>Load a new document with the named layout.</td>
 </tr>
@@ -220,6 +224,26 @@ end
 <tr>
 <td><code>page</code></td>
 <td>Access the underlying Playwright page for actions outside the component.</td>
+</tr>
+<tr>
+<td><code>with_request_url(url) { ... }</code></td>
+<td>Render with the path and parameters of a URL, for <code>url_for</code> and <code>current_page?</code>.</td>
+</tr>
+<tr>
+<td><code>with_controller_class(controller) { ... }</code>, <code>with_variant(name) { ... }</code></td>
+<td>Render with another controller or a variant.</td>
+</tr>
+<tr>
+<td><code>cookies</code></td>
+<td>Set and read cookies in the browser and in the request that renders the component.</td>
+</tr>
+<tr>
+<td><code>expect_element(target, timeout: nil)</code></td>
+<td>Start an assertion in Minitest, such as <code>to_be_visible</code>.</td>
+</tr>
+<tr>
+<td><code>pause</code></td>
+<td>Open the Playwright inspector if <code>HEADED=1</code>.</td>
 </tr>
 </tbody>
 </table>
