@@ -88,16 +88,15 @@ RSpec.describe Prova::Session do
 
   it "does not wait for a connection that closed while it opened" do
     session.start
-    closed = instance_double(ActionCable::Connection::Base)
-    allow(closed).to receive(:send).with(:websocket).and_return(instance_double(ActionCable::Connection::WebSocket, alive?: false))
-    ActionCable.server.connections << closed
+    closed = double(websocket: double(alive?: false))
+    ActionCable.server.add_connection(closed)
     run_test do |page|
       session.mount("<p>ready</p>")
       page.evaluate("void document.body.append(document.createElement('dialog'))")
     end
     expect(session.timings[:reset]).to be < 0.9
   ensure
-    ActionCable.server.connections.delete(closed)
+    ActionCable.server.remove_connection(closed)
   end
 
   it "leaves a pending sign-in for the first test" do

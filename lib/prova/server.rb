@@ -26,7 +26,8 @@ module Prova
         @mutex.synchronize { @pending -= 1 }
       end
 
-      def record(error) = @mutex.synchronize { @errors << error }
+      # Action Cable can report an error in more than one place.
+      def record(error) = @mutex.synchronize { @errors |= [error] }
       def pending = @mutex.synchronize { @pending }
       def take_errors = @mutex.synchronize { @errors.slice!(0..) }
     end
@@ -61,17 +62,29 @@ module Prova
     def close_cable(timeout: 1)
       return yield unless defined?(::ActionCable::Engine)
 
+      # Rails 8.2 moved the worker pool, and an app can replace the server that has it.
+      server = ActionCable.server
+      server = server.websocket_server if server.respond_to?(:websocket_server)
+      return yield unless server.respond_to?(:worker_pool)
+
       # The next page can open a connection of its own. Action Cable can also keep one that closed while it opened.
       closing = ActionCable.server.connections.dup
       yield
-      workers = ActionCable.server.worker_pool.executor
+      workers = server.worker_pool.executor
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
-      until closing.none? { |connection| connection.send(:websocket).alive? } && workers.completed_task_count == workers.scheduled_task_count
+      until closing.none? { |connection| websocket(connection).alive? } && workers.completed_task_count == workers.scheduled_task_count
         break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
         sleep 0.005
       end
     end
+
+    # Rails 8.2 moved the WebSocket of a connection to its socket.
+    def websocket(connection)
+      connection = connection.send(:socket) if connection.respond_to?(:socket, true)
+      connection.send(:websocket)
+    end
+    private :websocket
 
     def record_error(error) = @tracker.record(error)
     def take_errors = @tracker.take_errors

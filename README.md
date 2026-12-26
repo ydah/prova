@@ -233,7 +233,7 @@ Prova clears cookies after each test.
 ## Isolation and configuration
 
 Each test process owns a browser session. Use process-based parallelism,
-such as `parallelize(workers: 2)` in Minitest.
+such as `parallelize(workers: 2)` in Minitest or the parallel_tests gem with RSpec.
 Prova clears the mounted DOM, cookies and local and session storage after
 each test, moves the mouse out of the page, and removes `page.on` and `page.once` handlers. Timers, DOM event listeners, JavaScript state and changes to
 style sheets can survive page reuse. Use `isolation: :test` for tests that leave them.

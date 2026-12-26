@@ -1,6 +1,25 @@
 # frozen_string_literal: true
 
 module Prova
+  # A worker calls handle_exception for errors outside of commands, such as those in connect or a periodic timer.
+  # The receiver depends on the Rails version: a connection, a channel, a socket or a proc.
+  module CableErrors
+    def invoke(receiver, ...)
+      receiver.define_singleton_method(:handle_exception) { Prova.record_server_error($!) }
+      super
+    end
+  end
+
+  # Rails 8.2 only logs an error in an unsubscribed callback of a connection that closes.
+  module ChannelErrors
+    def unsubscribe_from_channel
+      super
+    rescue StandardError, ScriptError => e
+      Prova.record_server_error(e)
+      raise
+    end
+  end
+
   class Railtie < Rails::Railtie
     # Stay behind middleware that config/initializers adds, such as Warden.
     initializer "prova.middleware", after: :load_config_initializers do |app|
@@ -18,10 +37,8 @@ module Prova
           end
         end
 
-        # A worker calls this method for errors outside of commands, such as those in connect or a periodic timer.
-        %i[action_cable_connection action_cable_channel].each do |name|
-          ActiveSupport.on_load(name) { def handle_exception = Prova.record_server_error($!) }
-        end
+        ActiveSupport.on_load(:action_cable) { ActionCable::Server::Worker.prepend(CableErrors) }
+        ActiveSupport.on_load(:action_cable_channel) { prepend ChannelErrors }
       end
     end
   end
