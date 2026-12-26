@@ -10,8 +10,10 @@ RSpec.configure do |config|
   # The browser client, and what a request passes before it reaches the app.
   config.filter_gems_from_backtrace "playwright-ruby-client", "concurrent-ruby", "puma", "rack", "rack-session", "railties", "propshaft"
   config.backtrace_exclusion_patterns << %r{/lib/prova/(?:rspec|watch)\.rb|/(?:exe|bin)/prova\b}
-  # The helpers of the other types in rspec-rails, such as perform_enqueued_jobs.
+  # The helpers of the other types in rspec-rails.
   config.include RSpec::Rails::RailsExampleGroup, type: :browser if defined?(RSpec::Rails::RailsExampleGroup)
+  # For perform_enqueued_jobs. RailsExampleGroup includes it since rspec-rails 8.0.5.
+  config.include ActiveJob::TestHelper, type: :browser if defined?(ActiveJob::TestHelper)
   config.include Prova::DSL, type: :browser
   # RSpec has a matcher of this name. It ignores the block, and the test passes without the expectations in it.
   config.include(Module.new do

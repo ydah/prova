@@ -53,6 +53,7 @@
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Warn when `mount` gets the path of a template as HTML, such as `mount("todos/index")`, and explain a component class without `.new`
 - Compare screenshots in the browser. A long page that differs took seconds, and Prova no longer needs ChunkyPNG
+- Fix `perform_enqueued_jobs` in browser specs with rspec-rails before 8.0.5, which failed with a `NameError`
 - Fix the Ruby warnings about `handle_exception` in tests with Action Cable
 - Remove the screenshots and other files of a failure when the same test runs again, so that `tmp/prova` does not show failures that are fixed
 - Open another browser context after every 100 page loads in Chromium, which gets slower at preparing a new page. A run of 600 test files takes one to two seconds less
