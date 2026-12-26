@@ -49,6 +49,7 @@
 - Add `perform_enqueued_jobs` and the other Active Job helpers to browser tests, and name the jobs that did not run when a test fails
 - Say when Action Cable refused the connection or a subscription, or a page refresh brought back the mounted component, in a test that fails
 - Name the replacement when a test calls a method of Capybara, such as `click_on` or `have_content`
+- Explain `have_css(".note")`, which compares a CSS property and does not find an element
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Warn when `mount` gets the path of a template as HTML, such as `mount("todos/index")`, and explain a component class without `.new`
 - Receive server-sent events from an `ActionController::Live` action, which Rails holds back in tests until the action ends

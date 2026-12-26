@@ -15,6 +15,12 @@ RSpec.describe Prova::CapybaraHint do
     expect(hint { expect(page).to have_content("Hello") }).to include("does not have have_content", "contain_text")
   end
 
+  it "explains have_css with a selector" do
+    root = mount("<p>Hello</p>")
+    expect { expect(root).to have_css("p") }.to raise_error(ArgumentError, /compares a CSS property.*root\.locator\("p"\)/)
+    expect(root.locator("p")).to have_css("display", "block")
+  end
+
   it "ignores other errors" do
     expect(hint { nil.find }).to be_nil
     expect(hint { raise NoMethodError, "no receiver" }).to be_nil

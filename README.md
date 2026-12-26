@@ -261,6 +261,15 @@ The app runs in the test process. WebMock and `travel_to` work there for request
 that Ruby sends and times that it renders, but do not change the browser.
 Prova removes routes and restores the clock of the browser after each test, unless the isolation is `none`.
 
+Headless Chromium does not let a page copy to the clipboard without a permission. Firefox and WebKit do not need it, and do not know its name.
+
+```ruby
+page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+root.get_by_role("button", name: "Copy").click
+expect(root).to contain_text("Copied")
+expect(page.evaluate("navigator.clipboard.readText()")).to eq("https://example.com")
+```
+
 Rails keeps the jobs of a test, such as those of `broadcasts_to` and `broadcast_append_later_to`, until the test runs them.
 Put the expectation in the block, because the request of a click can still be on its way when the click returns.
 
