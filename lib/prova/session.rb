@@ -202,7 +202,7 @@ module Prova
       rescue StandardError => e
         warn "[prova] #{e.message}"
       end
-      @server = @execution = @browser = @context = @page = nil
+      @server = @source_map = @execution = @browser = @context = @page = nil
       @started = false
     end
 
@@ -233,8 +233,9 @@ module Prova
     end
 
     def name_sources(lines)
-      source_map = SourceMap.new(@server.base_url, Rails.application) if lines.any?
-      lines.map { |line| source_map.resolve(line) }
+      # The maps stay for later failures, because a large one takes a while to read.
+      @source_map ||= SourceMap.new(@server.base_url, Rails.application) if lines.any?
+      lines.map { |line| @source_map.resolve(line) }
     end
 
     def reset_page(result)
@@ -381,6 +382,8 @@ module Prova
         record(@page_errors, describe_error(event.error)) unless @resetting && event.error.message.match?(INTERRUPTED)
       end)
       @context.on("console", lambda do |message|
+        next if message.text.empty?
+
         record(@console, "[#{message.type}] #{message.text}#{origin(message)}")
         next if @warned_assets || !message.text.start_with?("[prova] Turbo dropped")
 

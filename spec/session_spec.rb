@@ -1005,6 +1005,23 @@ RSpec.describe Prova::Session do
     expect(saved.map { |paths| File.read(paths.grep(/dom\.html/).first) }).to eq(%w[first second])
   end
 
+  it "reads source maps once for all failing tests" do
+    expect(Prova::SourceMap).to receive(:new).once.and_call_original
+    results = Array.new(2) { run_test { |page| page.evaluate("new Promise(done => { setTimeout(done, 20); setTimeout(() => { throw new Error('late') }) })") } }
+    expect(results.map { |result| result.js_errors.size }).to eq([1, 1])
+  end
+
+  it "reports an error in each test that repeats it" do
+    fail_in = {
+      "script" => "setTimeout(() => { throw new Error('again') })",
+      "promise" => "void Promise.reject(new Error('again'))"
+    }
+    fail_in.each do |name, code|
+      results = Array.new(3) { run_test(name) { |page| page.evaluate("new Promise(done => { setTimeout(done, 20); #{code} })") } }
+      expect(results.map { |result| result.js_errors.size }).to eq([1, 1, 1]), name
+    end
+  end
+
   it "saves the open shadow roots of a failing test" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir

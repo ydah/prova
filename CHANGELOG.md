@@ -45,6 +45,7 @@
 - Warn about a component mounted outside of a test, such as in `before(:all)`
 - Explain which object a matcher checks, for example after `expect(page).to have_text("Hello")`
 - Show the file and line of an error in a Stimulus controller on WebKit too
+- Report a JavaScript error on WebKit if the test before it had the same one, instead of passing
 - Show the source file and line of a JavaScript error in a bundle that has a source map, such as one from esbuild
 - Support `with_request_url`, `with_controller_class` and `with_variant` in an app without ViewComponent
 - Pass instance variables to a view with `mount(template: "todos/index", assigns: { todos: Todo.all })`
