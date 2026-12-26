@@ -121,6 +121,14 @@ end
 <td><code>root.get_by_label(&quot;Size&quot;).select_option(label: &quot;M&quot;)</code></td>
 </tr>
 <tr>
+<td><code>attach_file &quot;Image&quot;, &quot;a.png&quot;</code></td>
+<td><code>root.get_by_label(&quot;Image&quot;).set_input_files(&quot;a.png&quot;)</code></td>
+</tr>
+<tr>
+<td><code>fill_in_rich_textarea with: &quot;Hello&quot;</code></td>
+<td><code>root.locator(&quot;trix-editor&quot;).fill(&quot;Hello&quot;)</code></td>
+</tr>
+<tr>
 <td><code>check &quot;Agree&quot;</code></td>
 <td><code>root.get_by_label(&quot;Agree&quot;).check</code></td>
 </tr>

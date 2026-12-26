@@ -115,6 +115,8 @@ In these examples, `root` is the locator that `mount` returns. As in Capybara, a
 | `click_on "Save"` | `root.get_by_role("button", name: "Save").click` |
 | `fill_in "Name", with: "Alice"` | `root.get_by_label("Name").fill("Alice")` |
 | `select "M", from: "Size"` | `root.get_by_label("Size").select_option(label: "M")` |
+| `attach_file "Image", "a.png"` | `root.get_by_label("Image").set_input_files("a.png")` |
+| `fill_in_rich_textarea with: "Hello"` | `root.locator("trix-editor").fill("Hello")` |
 | `check "Agree"` | `root.get_by_label("Agree").check` |
 | `find(".note")` | `root.locator(".note")` |
 | `within(".card") { click_on "Delete" }` | `root.locator(".card").get_by_role("button", name: "Delete").click` |
