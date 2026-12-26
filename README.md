@@ -230,6 +230,23 @@ end
 Other Warden apps can use `login_as` from `Warden::Test::Helpers`.
 Prova clears cookies after each test.
 
+## Fake requests and time
+
+Call `page.route` before `mount` to answer a request of the browser, and `page.clock` to control its time.
+The handler of a route takes two arguments. Use `route.abort` to fail the request.
+
+```ruby
+page.route("https://api.example.com/rates", ->(route, _request) { route.fulfill(json: { usd: 150 }) })
+page.clock.install(time: Time.utc(2030, 1, 1))
+root = mount RatesComponent.new
+expect(root).to contain_text("150")
+page.clock.fast_forward("05:00") # Skips five minutes and fires the timers that are due
+```
+
+The app runs in the test process. WebMock and `travel_to` work there for requests
+that Ruby sends and times that it renders, but do not change the browser.
+Prova removes routes and restores the clock of the browser after each test, unless the isolation is `none`.
+
 ## Isolation and configuration
 
 Each test process owns a browser session. Use process-based parallelism,

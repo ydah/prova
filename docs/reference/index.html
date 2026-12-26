@@ -26,6 +26,7 @@
       <a href="#capybara">Coming from Capybara</a>
       <a href="#mount">Mounting components</a>
       <a href="#sign-in">Signing in</a>
+      <a href="#fakes">Fake requests and time</a>
       <a href="#isolation">Isolation and settings</a>
       <a href="#debug">Debugging</a>
       <a href="#accessibility">Accessibility</a>
@@ -293,6 +294,18 @@ end
 </code></pre>
 <p>Other Warden apps can use <code>login_as</code> from <code>Warden::Test::Helpers</code>.
 Prova clears cookies after each test.</p>
+<h2 id="fakes">Fake requests and time</h2>
+<p>Call <code>page.route</code> before <code>mount</code> to answer a request of the browser, and <code>page.clock</code> to control its time.
+The handler of a route takes two arguments. Use <code>route.abort</code> to fail the request.</p>
+<pre><code class="language-ruby">page.route(&quot;https://api.example.com/rates&quot;, -&gt;(route, _request) { route.fulfill(json: { usd: 150 }) })
+page.clock.install(time: Time.utc(2030, 1, 1))
+root = mount RatesComponent.new
+expect(root).to contain_text(&quot;150&quot;)
+page.clock.fast_forward(&quot;05:00&quot;) # Skips five minutes and fires the timers that are due
+</code></pre>
+<p>The app runs in the test process. WebMock and <code>travel_to</code> work there for requests
+that Ruby sends and times that it renders, but do not change the browser.
+Prova removes routes and restores the clock of the browser after each test, unless the isolation is <code>none</code>.</p>
 <h2 id="isolation">Isolation and configuration</h2>
 <p>Each test process owns a browser session. Use process-based parallelism,
 such as <code>parallelize(workers: 2)</code> in Minitest or the parallel_tests gem with RSpec.
