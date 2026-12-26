@@ -443,6 +443,13 @@ watcher.</p>
 <code>bin/prova browser start</code> and later <code>bin/prova browser stop</code>. The watcher
 reuses a running browser and stops only the one it started. Set
 <code>PROVA_WS_ENDPOINT</code> to use a Playwright browser server you manage.</p>
+<p>Prova can use a browser in another container. Run <code>playwright run-server</code> there, with the version
+of Playwright that Prova uses, and set both addresses where the tests run:</p>
+<pre><code class="language-sh">PROVA_WS_ENDPOINT=ws://browser:3000/ PROVA_SERVER_HOST=$(hostname -i) bundle exec rspec spec/browser
+</code></pre>
+<p>Prova then serves the app at that address instead of <code>127.0.0.1</code>, so other machines in the network can reach it.
+Do not publish the port of the browser server, because it has no password. Browsers treat the address as insecure,
+so APIs such as the clipboard are missing. <code>launch_args</code> and <code>HEADED</code> do not apply to that browser.</p>
 <h2 id="environment">Environment variables</h2>
 <table>
 <thead>
@@ -491,6 +498,10 @@ reuses a running browser and stops only the one it started. Set
 <tr>
 <td><code>PROVA_WS_ENDPOINT</code></td>
 <td>Connect to a Playwright browser server you manage.</td>
+</tr>
+<tr>
+<td><code>PROVA_SERVER_HOST</code></td>
+<td>Address at which Prova serves the app. Defaults to <code>127.0.0.1</code>.</td>
 </tr>
 </tbody>
 </table>

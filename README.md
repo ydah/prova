@@ -389,6 +389,17 @@ To reuse a local browser across ordinary test commands, run
 reuses a running browser and stops only the one it started. Set
 `PROVA_WS_ENDPOINT` to use a Playwright browser server you manage.
 
+Prova can use a browser in another container. Run `playwright run-server` there, with the version
+of Playwright that Prova uses, and set both addresses where the tests run:
+
+```sh
+PROVA_WS_ENDPOINT=ws://browser:3000/ PROVA_SERVER_HOST=$(hostname -i) bundle exec rspec spec/browser
+```
+
+Prova then serves the app at that address instead of `127.0.0.1`, so other machines in the network can reach it.
+Do not publish the port of the browser server, because it has no password. Browsers treat the address as insecure,
+so APIs such as the clipboard are missing. `launch_args` and `HEADED` do not apply to that browser.
+
 ## Develop Prova
 
 ```sh

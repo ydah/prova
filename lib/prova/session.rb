@@ -98,7 +98,7 @@ module Prova
         raise Error, "Rails started without Prova. Remove `require: false` from Prova in the Gemfile, and run the tests with RAILS_ENV=test"
       end
 
-      measure(:server_start) { @server = Server.new(Rails.application).start }
+      measure(:server_start) { @server = Server.new(Rails.application, host: config.server_host).start }
       # Rendering would use up a pending sign-in.
       warm_up = Thread.new { render_harness unless WardenSession.pending? }
       measure(:browser_launch) { launch_browser }
@@ -606,10 +606,11 @@ module Prova
       raise @server.take_errors.last || Error.new("The app answered #{response.status} for #{HARNESS_PATH}. See log/test.log") if response.status >= 500
 
       raise Error, "The app answered #{response.status} for #{HARNESS_PATH}. If you set config.hosts, add #{server.host.inspect} for the test environment"
-    rescue Playwright::Error
-      raise unless Rails.application.config.force_ssl
+    rescue Playwright::Error => e
+      raise Error, "Set config.force_ssl = false for the test environment. Prova serves the app over HTTP" if Rails.application.config.force_ssl
+      raise unless config.ws_endpoint
 
-      raise Error, "Set config.force_ssl = false for the test environment. Prova serves the app over HTTP"
+      raise Error, "#{e.message}\nIf the browser runs in another container, set PROVA_SERVER_HOST to the address of this one"
     end
 
     def tracing? = config.trace != :off

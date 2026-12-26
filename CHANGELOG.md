@@ -35,6 +35,7 @@
 - Restart the watcher when `BUNDLE_PATH` or `BUNDLE_GEMFILE` is set in the environment, instead of exiting
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Report a test process that dies during a watch run, instead of waiting without a message
+- Add `PROVA_SERVER_HOST` and `config.server_host` for a browser in another container
 - Save the open shadow roots of web components in `dom.html` when a test fails
 - Save the browser console as `console.log` when a test fails, with the file and line behind each message
 - Name the style sheets and scripts that the page does not load, such as those on an `asset_host`

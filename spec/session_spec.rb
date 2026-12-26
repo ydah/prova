@@ -741,6 +741,19 @@ RSpec.describe Prova::Session do
     run_test { expect(session.mount("<p>alive</p>").inner_text).to eq("alive") }
   end
 
+  it "serves the app at the configured host" do
+    config.server_host = "app.test"
+    # Do not open a port to the network here.
+    expect(Prova::Server).to receive(:new).with(Rails.application, host: "app.test").and_wrap_original { |new, app, **| new.call(app) }
+    session.start
+  end
+
+  it "explains how a remote browser reaches the app" do
+    closed = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
+    allow_any_instance_of(Prova::Server).to receive(:base_url).and_return("http://127.0.0.1:#{closed}")
+    expect { run_test { session.mount("<p>x</p>") } }.to raise_error(Prova::Error, /set PROVA_SERVER_HOST/)
+  end
+
   it "starts its own browser if the shared one stops" do
     Dir.mktmpdir do |dir|
       config.ws_endpoint = nil

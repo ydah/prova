@@ -7,7 +7,7 @@ module Prova
     ISOLATIONS = %i[none file test context].freeze
 
     attr_accessor :headless, :channel, :executable_path, :playwright_cli,
-                  :ws_endpoint, :viewport, :layout, :parent_controller, :render_controller,
+                  :ws_endpoint, :server_host, :viewport, :layout, :parent_controller, :render_controller,
                   :expect_timeout, :action_timeout, :settle_timeout, :fail_on_js_errors,
                   :artifacts_dir, :launch_args, :context_options, :axe_path
     attr_reader :isolation, :browser, :trace
@@ -19,6 +19,7 @@ module Prova
       @executable_path = ENV["PROVA_EXECUTABLE_PATH"]
       @playwright_cli = ENV.fetch("PLAYWRIGHT_CLI", "./node_modules/.bin/playwright")
       @ws_endpoint = ENV["PROVA_WS_ENDPOINT"]
+      @server_host = ENV.fetch("PROVA_SERVER_HOST", "127.0.0.1")
       @viewport = { width: 1280, height: 720 }
       @layout = "application"
       @parent_controller = "ActionController::Base"
