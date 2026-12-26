@@ -151,6 +151,18 @@ environment. Rendering uses a test request whose host is Prova's server, so link
 frames built with `_url` helpers load in the browser. Use a system test for sign-in
 forms or navigation across pages.
 
+A page refresh, such as one from `broadcasts_refreshes`, brings back what `mount` rendered. Open a page of the app to test it,
+and wait for its subscription.
+
+```ruby
+page.goto("/posts/#{post.id}")
+expect(page.locator("turbo-cable-stream-source[connected]")).to be_attached
+perform_enqueued_jobs do
+  post.update!(title: "New")
+  expect(page.get_by_text("New")).to be_visible
+end
+```
+
 Prova works with ViewComponent 3.27 and 4.
 Use `with_request_url`, `with_controller_class` or `with_variant` around a mount,
 for example if the component calls `url_for` or `current_page?`. Prova keeps ViewComponent's test helpers on a

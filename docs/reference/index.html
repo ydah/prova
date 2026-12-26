@@ -178,6 +178,15 @@ Prova serves the harness at <code>/__prova__/harness</code> only in the Rails te
 environment. Rendering uses a test request whose host is Prova's server, so links and
 frames built with <code>_url</code> helpers load in the browser. Use a system test for sign-in
 forms or navigation across pages.</p>
+<p>A page refresh, such as one from <code>broadcasts_refreshes</code>, brings back what <code>mount</code> rendered. Open a page of the app to test it,
+and wait for its subscription.</p>
+<pre><code class="language-ruby">page.goto(&quot;/posts/#{post.id}&quot;)
+expect(page.locator(&quot;turbo-cable-stream-source[connected]&quot;)).to be_attached
+perform_enqueued_jobs do
+  post.update!(title: &quot;New&quot;)
+  expect(page.get_by_text(&quot;New&quot;)).to be_visible
+end
+</code></pre>
 <p>Prova works with ViewComponent 3.27 and 4.
 Use <code>with_request_url</code>, <code>with_controller_class</code> or <code>with_variant</code> around a mount,
 for example if the component calls <code>url_for</code> or <code>current_page?</code>. Prova keeps ViewComponent's test helpers on a

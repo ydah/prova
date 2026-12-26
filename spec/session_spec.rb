@@ -316,6 +316,16 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "explains a page refresh in a test that fails" do
+    results = ["refresh", "append"].map do |action|
+      run_test(failed: true) do
+        session.mount("<p id='p'></p>")
+        session.render_stream(%(<turbo-stream action="#{action}" target="p"><template></template></turbo-stream>))
+      end
+    end
+    expect(results.map(&:notes)).to match([[include("page.goto")], []])
+  end
+
   it "names the jobs that did not run in a test that fails" do
     job = stub_const("NotifyJob", Class.new(ActiveJob::Base) { def perform = nil })
     results = [true, false].map { |failed| run_test(failed: failed) { job.perform_later } } << run_test(failed: true) { nil }
@@ -512,6 +522,8 @@ RSpec.describe Prova::Session do
   end
 
   it "calls handlers for events that arrive after the last step of a test" do
+    # The first response of the app is slow, and Prova only waits 100 ms for one.
+    run_test { |page| page.evaluate("fetch('/up').then(() => null)") }
     # Occupy the threads that the client runs handlers on.
     busy = Array.new(30) { Concurrent::Promises.future { sleep 0.3 } }
     results = Array.new(10) do
