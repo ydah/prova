@@ -47,6 +47,7 @@
 - Explain which object a matcher checks, for example after `expect(page).to have_text("Hello")`
 - Show the file and line of an error in a Stimulus controller on WebKit too
 - Add `perform_enqueued_jobs` and the other Active Job helpers to browser tests, and name the jobs that did not run when a test fails
+- Say when Action Cable refused the connection or a subscription in a test that fails
 - Receive server-sent events from an `ActionController::Live` action, which Rails holds back in tests until the action ends
 - Report an error in a response that the app streams, also with `ActionController::Live`
 - Report a JavaScript error on WebKit if the test before it had the same one, instead of passing

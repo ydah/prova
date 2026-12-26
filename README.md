@@ -310,7 +310,7 @@ Prova warns and returns the locator. It also warns if a Turbo Frame, style sheet
 ## Debug failures
 
 Uncaught JavaScript errors fail the test. With a source map, they name the source file instead of the bundle. Server exceptions propagate with
-their Ruby backtraces, also from Action Cable. Errors in a `stream_from` block only reach the Rails log.
+their Ruby backtraces, also from Action Cable. Errors in a `stream_from` block only reach the Rails log. A failed test also names the jobs that did not run, and says if Action Cable refused the connection or a subscription.
 A failed expectation in a `page.route`, `page.on` or `page.expose_function` handler fails the test. Prova waits up to `settle_timeout` for handlers that are still running when the test ends. Look in `tmp/prova` for `failure.png`, `dom.html` and
 `console.log`, which names the file behind each line.
 Set `PROVA_TRACE=retain_on_failure` to keep Playwright traces for failures or

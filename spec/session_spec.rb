@@ -300,6 +300,22 @@ RSpec.describe Prova::Session do
     expect(results.map { |result| result.server_errors.map(&:message) }).to eq([["in the body"], ["in the stream"]])
   end
 
+  {
+    "stranger" => "The app refused the Action Cable connection. If it needs a user, sign in before mount",
+    "rejected" => "Action Cable rejected the subscription to GreetingChannel",
+    "Alice" => nil,
+  }.each do |name, note|
+    it "explains a subscription of #{name} in a test that fails" do
+      result = run_test(failed: true) do |page|
+        jar = ActionDispatch::TestRequest.create.cookie_jar
+        jar.signed[:name] = name
+        page.context.add_cookies([{ name: "name", value: jar[:name], url: session.server.base_url }])
+        session.mount(ApplicationController.render(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>', layout: false))
+      end
+      expect(result.notes).to eq([note].compact)
+    end
+  end
+
   it "names the jobs that did not run in a test that fails" do
     job = stub_const("NotifyJob", Class.new(ActiveJob::Base) { def perform = nil })
     results = [true, false].map { |failed| run_test(failed: failed) { job.perform_later } } << run_test(failed: true) { nil }

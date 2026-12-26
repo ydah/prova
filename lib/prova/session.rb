@@ -224,7 +224,7 @@ module Prova
       if failed || result.failed?(config)
         waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
         result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
-        result.artifacts.concat(capture_failure(@test_name))
+        result.artifacts.concat(capture_failure(@test_name, result.notes))
       end
 
       reset_page(result)
@@ -648,11 +648,12 @@ module Prova
       warn "[prova] Could not save trace: #{e.message}"
     end
 
-    def capture_failure(name)
+    def capture_failure(name, notes)
       dir = artifact_dir(name)
       artifacts = save_console(dir)
       return artifacts unless @page
 
+      notes.concat(@page.evaluate("() => window.__prova__?.notes() ?? []"))
       FileUtils.mkdir_p(dir)
       shot = File.join(dir, "failure.png")
       dom = File.join(dir, "dom.html")
