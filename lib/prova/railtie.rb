@@ -20,10 +20,33 @@ module Prova
     end
   end
 
+  # Rails runs an ActionController::Live action without its thread in tests, so that a response starts after the
+  # action ends. An action that sends events does not end. Only requests from the browser get the thread back.
+  module LiveStreams
+    def new_controller_thread(&action)
+      tracker = request.env["prova.tracker"]
+      return super unless tracker
+
+      Thread.new { tracker.stream(response, &action) }
+    end
+
+    private
+
+    # Rails only logs an error after the response started.
+    def log_error(error)
+      super
+      request.env["prova.tracker"]&.record(error) if response.stream.connected?
+    end
+  end
+
   class Railtie < Rails::Railtie
     # Stay behind middleware that config/initializers adds, such as Warden.
     initializer "prova.middleware", after: :load_config_initializers do |app|
       app.middleware.use Prova::Middleware if Rails.env.test?
+    end
+
+    initializer "prova.action_controller" do
+      ActiveSupport.on_load(:action_controller_base) { ActionController::Live.prepend(LiveStreams) } if Rails.env.test?
     end
 
     # Action Cable logs channel errors without raising them. It also raises its own errors for

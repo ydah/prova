@@ -284,6 +284,50 @@ RSpec.describe Prova::Session do
     expect(result.server_errors.map(&:message)).to eq(["logged"])
   end
 
+  it "reports an error in a response that the app streams" do
+    allow_any_instance_of(TodosController).to receive(:index) do |controller|
+      controller.response_body = Enumerator.new { |body| body << "a" && raise("in the body") }
+    end
+    live = Class.new(ActionController::Base) do
+      include ActionController::Live
+      def self.name = "LiveController"
+      def show = response.stream.write("a") && raise("in the stream")
+    end
+    allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+      env["PATH_INFO"] == "/live" ? live.action(:show).call(env) : call.call(env)
+    end
+    results = %w[/todos /live].map { |path| run_test { |page| page.evaluate("fetch('#{path}').then(response => response.text()).catch(() => null)") } }
+    expect(results.map { |result| result.server_errors.map(&:message) }).to eq([["in the body"], ["in the stream"]])
+  end
+
+  it "receives server-sent events and closes them after each test" do
+    open = Concurrent::AtomicFixnum.new
+    live = Class.new(ActionController::Base) do
+      include ActionController::Live
+      def self.name = "EventsController"
+      define_method(:show) do
+        open.increment
+        response.headers.merge!("Content-Type" => "text/event-stream")
+        response.stream.write("data: #{Todo.last.title}\n\n")
+        params[:quiet] ? sleep(60) : loop { response.stream.write("data: more\n\n") && sleep(0.02) }
+      ensure
+        open.decrement
+        response.stream.close
+      end
+    end
+    allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+      env["PATH_INFO"] == "/events" ? live.action(:show).call(env) : call.call(env)
+    end
+    Todo.create!(title: "from the test")
+    listen = "new Promise((done, fail) => { new EventSource('/events%s').onmessage = ({ data }) => done(data); setTimeout(fail, 2000, 'no event') })"
+    # The server answers four requests at a time.
+    results = (["?quiet=1"] * 5 + [""]).map { |query| run_test { |page| expect(page.evaluate(listen % query)).to eq("from the test") } }
+    expect(results.flat_map(&:server_errors)).to be_empty
+    # The quiet ones only notice at their next write.
+    100.times { sleep 0.02 if open.value > 5 }
+    expect(open.value).to eq(5)
+  end
+
   it "blames the test that closes its connection for an error in the channel" do
     connect = <<~JS
       () => new Promise(resolve => {

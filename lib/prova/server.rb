@@ -12,10 +12,12 @@ module Prova
         @mutex = Mutex.new
         @pending = 0
         @errors = []
+        @streams = []
       end
 
       def call(env)
         @mutex.synchronize { @pending += 1 }
+        env["prova.tracker"] = self
         # The browser can hold a response from an earlier test. It adds Cache-Control if the page asks for a 304 itself.
         %w[HTTP_IF_NONE_MATCH HTTP_IF_MODIFIED_SINCE].each { |name| env.delete(name) } unless env["HTTP_CACHE_CONTROL"]
         @app.call(env)
@@ -26,9 +28,21 @@ module Prova
         @mutex.synchronize { @pending -= 1 }
       end
 
+      # Runs an action that can go on after its response started.
+      def stream(response)
+        @mutex.synchronize { @streams << response }
+        yield
+      rescue StandardError, ScriptError => e
+        record(e)
+      ensure
+        @mutex.synchronize { @streams.delete(response) }
+      end
+
       # Action Cable can report an error in more than one place.
       def record(error) = @mutex.synchronize { @errors |= [error] }
       def pending = @mutex.synchronize { @pending }
+      def streams = @mutex.synchronize { @streams.dup }
+      def take_streams = @mutex.synchronize { @streams.slice!(0..) }
       def take_errors = @mutex.synchronize { @errors.slice!(0..) }
     end
 
@@ -41,7 +55,7 @@ module Prova
     end
 
     def start
-      @puma = Puma::Server.new(@tracker, nil, log_writer: Puma::LogWriter.null, min_threads: 1, max_threads: 4)
+      @puma = Puma::Server.new(@tracker, nil, log_writer: log_writer, min_threads: 1, max_threads: 4)
       listener = @puma.add_tcp_listener(@host, @port)
       @port = listener.addr[1]
       @puma.run
@@ -55,6 +69,17 @@ module Prova
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       sleep 0.005 while @tracker.pending.positive? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
       @tracker.pending.zero?
+    end
+
+    # Server-sent events do not end by themselves, and each one takes a thread of Puma until it notices that the page left.
+    def close_streams(timeout: 1)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      until @tracker.streams.all? { |response| response.content_type.to_s.start_with?("text/event-stream") }
+        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+        sleep 0.005
+      end
+      @tracker.take_streams.each { |response| response.stream.abort }
     end
 
     # Runs the block, which closes the open connections, and waits for them.
@@ -78,6 +103,17 @@ module Prova
         sleep 0.005
       end
     end
+
+    # The body of a response can run code of the app after the tracker returned it. Puma names this phase "Read".
+    def log_writer
+      tracker = @tracker
+      Puma::LogWriter.null.tap do |writer|
+        writer.define_singleton_method(:unknown_error) do |error, _request = nil, phase = nil|
+          tracker.record(error) if phase == "Read" && !error.is_a?(IOError) && !error.is_a?(SystemCallError)
+        end
+      end
+    end
+    private :log_writer
 
     # Rails 8.2 moved the WebSocket of a connection to its socket.
     def websocket(connection)

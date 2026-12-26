@@ -250,6 +250,7 @@ module Prova
       unless @server.wait_for_pending_requests
         result.server_errors << ServerError.new("Timed out waiting for pending requests")
       end
+      @server.close_streams
     end
 
     # An event can arrive after the step that caused it.

@@ -257,7 +257,7 @@ Prova clears the mounted DOM, cookies and local and session storage after
 each test, moves the mouse out of the page, and removes `page.on` and `page.once` handlers. Timers, DOM event listeners, JavaScript state and changes to
 style sheets can survive page reuse. Use `isolation: :test` for tests that leave them.
 Popups close after each test. If a test changes the viewport,
-emulated media or the page outside `#prova-root`, or leaves a WebSocket open, Prova loads the page again.
+emulated media or the page outside `#prova-root`, or leaves a WebSocket or an `EventSource` open, Prova loads the page again.
 If a test changes routes, the clock or other page settings,
 changes the viewport in Firefox, holds down a key, or stores data in IndexedDB or a cache, the next
 test starts in a new browser context. Set isolation to `none` to keep them.
