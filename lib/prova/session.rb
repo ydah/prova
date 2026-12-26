@@ -41,6 +41,14 @@ module Prova
     HARNESS_PATH = "/__prova__/harness"
     ROOT = "#prova-root"
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
+    # innerHTML leaves out shadow roots.
+    DOM_JS = <<~JS
+      () => {
+        const shadows = (tree) => [...tree.querySelectorAll("*")].flatMap(({ shadowRoot }) => (shadowRoot ? [shadowRoot, ...shadows(shadowRoot)] : []))
+        const root = document.querySelector("#prova-root")
+        return root ? root.getHTML({ shadowRoots: shadows(root) }) : document.documentElement.outerHTML
+      }
+    JS
     # Page and context methods whose effects outlive a reload.
     STICKY_METHODS = %i[
       add_init_script add_locator_handler clock default_navigation_timeout= default_timeout=
@@ -626,7 +634,7 @@ module Prova
       shot = File.join(dir, "failure.png")
       dom = File.join(dir, "dom.html")
       @page.screenshot(path: shot)
-      File.write(dom, @page.evaluate("() => document.querySelector('#prova-root')?.innerHTML ?? document.documentElement.outerHTML"))
+      File.write(dom, @page.evaluate(DOM_JS))
       [shot, dom, *artifacts]
     rescue StandardError => e
       warn "[prova] Could not save failure artifacts: #{e.class}: #{e.message}"

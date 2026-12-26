@@ -992,6 +992,17 @@ RSpec.describe Prova::Session do
     expect(saved.map { |paths| File.read(paths.grep(/dom\.html/).first) }).to eq(%w[first second])
   end
 
+  it "saves the open shadow roots of a failing test" do
+    Dir.mktmpdir do |dir|
+      config.artifacts_dir = dir
+      card = '<x-card><template shadowrootmode="open"><x-icon><template shadowrootmode="open"><i>nested</i></template></x-icon></template></x-card>'
+      result = run_test(failed: true) { session.mount(card) }
+      dom = File.read(result.artifacts.grep(/dom\.html/).first)
+      # Chromium adds this attribute to a nested root.
+      expect(dom.gsub(' shadowrootcustomelementregistry=""', "")).to eq(card)
+    end
+  end
+
   it "saves the console after a failing test closes the page" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir

@@ -35,6 +35,7 @@
 - Restart the watcher when `BUNDLE_PATH` or `BUNDLE_GEMFILE` is set in the environment, instead of exiting
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Report a test process that dies during a watch run, instead of waiting without a message
+- Save the open shadow roots of web components in `dom.html` when a test fails
 - Save the browser console as `console.log` when a test fails, with the file and line behind each message
 - Name the style sheets and scripts that the page does not load, such as those on an `asset_host`
 - Keep the component on the page when Turbo visits the page again, such as after a click on `<a href="#tab">`, and when the page reloads or the browser goes back to it
