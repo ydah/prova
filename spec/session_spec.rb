@@ -291,7 +291,7 @@ RSpec.describe Prova::Session do
     live = Class.new(ActionController::Base) do
       include ActionController::Live
       def self.name = "LiveController"
-      def show = response.stream.write("a") && raise("in the stream")
+      def show = (response.stream.write("a"); raise("in the stream"))
     end
     allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
       env["PATH_INFO"] == "/live" ? live.action(:show).call(env) : call.call(env)
@@ -309,7 +309,8 @@ RSpec.describe Prova::Session do
         open.increment
         response.headers.merge!("Content-Type" => "text/event-stream")
         response.stream.write("data: #{Todo.last.title}\n\n")
-        params[:quiet] ? sleep(60) : loop { response.stream.write("data: more\n\n") && sleep(0.02) }
+        sleep(60) if params[:quiet]
+        loop { response.stream.write("data: more\n\n"); sleep(0.02) }
       ensure
         open.decrement
         response.stream.close
