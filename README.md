@@ -407,6 +407,33 @@ expect(card).to match_screenshot("card", mask: [card.locator("time")])
 A mask covers the box of the element, and the width of that box follows its
 text. If the text changes, give the element a fixed width.
 
+## Run on CI
+
+`bin/rails test` and `bundle exec rspec` also run the browser tests, so CI needs
+Node.js and a browser. Commit `package.json` and `package-lock.json`. On GitHub
+Actions, add these steps before the tests in `.github/workflows/ci.yml`.
+
+```yaml
+- uses: actions/setup-node@v6
+  with:
+    node-version: 22
+    cache: npm
+- run: npm ci
+- run: npx playwright install --with-deps --only-shell chromium
+```
+
+`--only-shell` skips the larger Chromium that `headless = false` opens. Add this
+step after the tests to keep the screenshots of failed tests.
+
+```yaml
+- uses: actions/upload-artifact@v4
+  if: failure()
+  with:
+    name: prova
+    path: tmp/prova/
+    if-no-files-found: ignore
+```
+
 ## Rerun tests on save
 
 Run `bin/prova watch` in your application directory on a system with

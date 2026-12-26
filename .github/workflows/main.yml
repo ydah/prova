@@ -49,7 +49,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install "$PROVA_BROWSER"
+      - run: npx playwright install --only-shell "$PROVA_BROWSER"
       # A slow Ubuntu mirror can take more than ten minutes. Skip it and use the next one then.
       - name: Install system packages
         run: |
