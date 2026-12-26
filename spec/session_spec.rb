@@ -886,6 +886,7 @@ RSpec.describe Prova::Session do
       run_test(unit: "another file") do |page|
         root = session.mount('<button onpointermove="this.textContent = [event.shiftKey, event.buttons]">x</button>')
         root.get_by_role("button").hover
+        page.wait_for_function("document.querySelector('button').textContent !== 'x'")
         expect(root.get_by_role("button").inner_text).to eq("false,0")
       end
     end
@@ -1061,7 +1062,12 @@ RSpec.describe Prova::Session do
   end
 
   describe "a setup that is not complete" do
-    let(:config) { Prova::Configuration.new.tap { |config| config.artifacts_dir = @dir } }
+    let(:config) do
+      Prova::Configuration.new.tap do |config|
+        config.artifacts_dir = @dir
+        config.ws_endpoint = nil
+      end
+    end
 
     around do |example|
       env = ENV.to_h
