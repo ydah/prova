@@ -53,6 +53,7 @@
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Warn when `mount` gets the path of a template as HTML, such as `mount("todos/index")`, and explain a component class without `.new`
 - Compare screenshots in the browser. A long page that differs took seconds, and Prova no longer needs ChunkyPNG
+- Show the first errors in the browser console when a test fails. In Chromium and WebKit, they include requests that got a 404
 - Name the setting to change when `ApplicationController` cannot render views, such as in an API-only app
 - Fix `perform_enqueued_jobs` in browser specs with rspec-rails before 8.0.5, which failed with a `NameError`
 - Fix the Ruby warnings about `handle_exception` in tests with Action Cable

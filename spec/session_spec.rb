@@ -1203,6 +1203,16 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "shows the first errors in the console of a failing test" do
+    Dir.mktmpdir do |dir|
+      config.artifacts_dir = dir
+      script = "console.warn('fine'); [1, 1, 2, 3, 4].forEach(n => console.error(`broken ${n}\\nmore`))"
+      failing = run_test(failed: true) { |page| page.evaluate(script) }
+      expect(failing.lines.grep(/Console error/)).to match([/ broken 1\b/, / broken 2\b/, / broken 3\b/])
+      expect(run_test { |page| page.evaluate(script) }.lines).to be_empty
+    end
+  end
+
   it "saves where each line of the console comes from" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir

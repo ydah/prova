@@ -657,7 +657,7 @@ module Prova
 
     def capture_failure(notes)
       dir = @artifact_dir
-      artifacts = save_console(dir)
+      artifacts = save_console(dir, notes)
       return artifacts unless @page
 
       notes.concat(@page.evaluate("() => window.__prova__?.notes() ?? []"))
@@ -680,13 +680,15 @@ module Prova
       line.zero? && column.zero? ? " (#{url})" : " (#{url}:#{line + 1}:#{column + 1})"
     end
 
-    def save_console(dir)
+    def save_console(dir, notes)
       lines = name_sources(@lock.synchronize { @console.dup })
       return [] if lines.empty?
 
       FileUtils.mkdir_p(dir)
       path = File.join(dir, "console.log")
       File.write(path, "#{lines.join("\n")}\n")
+      # Such as a request that got a 404. The file has the rest.
+      notes.concat(lines.filter_map { |line| line[/\A\[error\] (.+)/, 1] }.uniq.first(3).map { |line| "Console error: #{line}" })
       [path]
     end
 
