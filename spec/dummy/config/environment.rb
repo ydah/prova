@@ -3,6 +3,7 @@
 ENV["RAILS_ENV"] = "test"
 
 require "rails"
+require "active_job/railtie"
 require "active_record/railtie"
 require "action_controller/railtie"
 require "action_view/railtie"

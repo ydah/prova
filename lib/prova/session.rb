@@ -68,7 +68,9 @@ module Prova
     # The values of a new context. Without them, a browser follows the operating system.
     MEDIA = { colorScheme: "light", contrast: "no-preference", forcedColors: "none", reducedMotion: "no-preference" }.freeze
 
-    Result = Struct.new(:js_errors, :server_errors, :artifacts, keyword_init: true) do
+    Result = Struct.new(:js_errors, :server_errors, :artifacts, :notes, keyword_init: true) do
+      def lines = [*notes, *artifacts].map { |line| "[prova] #{line}" }
+
       def failed?(config)
         server_errors.any? || (config.fail_on_js_errors && js_errors.any?)
       end
@@ -159,6 +161,7 @@ module Prova
       @test_name = name
       @test = Object.new
       @artifact_dir = nil
+      test_adapter&.then { |adapter| [adapter.enqueued_jobs, adapter.performed_jobs].each(&:clear) }
       if @mounted_early
         warn "[prova] A component mounted outside of a test, such as in before(:all), does not stay on the page. Mount it in each test"
         @mounted_early = false
@@ -173,7 +176,7 @@ module Prova
     end
 
     def finish_test(failed:)
-      result = Result.new(js_errors: [], server_errors: [], artifacts: [])
+      result = Result.new(js_errors: [], server_errors: [], artifacts: [], notes: [])
       return result unless @started
 
       Timeout.timeout(3 * RESET_TIMEOUT) { finish(result, failed) }
@@ -218,7 +221,11 @@ module Prova
       close_page if @page&.closed?
       finish_handlers
       collect_errors(result)
-      result.artifacts.concat(capture_failure(@test_name)) if failed || result.failed?(config)
+      if failed || result.failed?(config)
+        waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
+        result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
+        result.artifacts.concat(capture_failure(@test_name))
+      end
 
       reset_page(result)
       collect_errors(result)
@@ -227,6 +234,13 @@ module Prova
         measure(:isolate) { replace_context }
         collect_errors(result)
       end
+    end
+
+    # The default in the test environment. It keeps the jobs of earlier tests.
+    def test_adapter
+      return unless defined?(ActiveJob::Base)
+
+      ActiveJob::Base.queue_adapter.then { |adapter| adapter if adapter.is_a?(ActiveJob::QueueAdapters::TestAdapter) }
     end
 
     def collect_errors(result)

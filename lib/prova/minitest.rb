@@ -25,7 +25,7 @@ module Prova
 
     def after_teardown
       result = Prova.session.finish_test(failed: !passed? && !skipped?)
-      result.artifacts.each { |path| puts "[prova] #{path}" }
+      result.lines.each { |line| puts line }
       result.raise_if_failed!(::Minitest::Assertion)
     ensure
       super
@@ -33,6 +33,7 @@ module Prova
   end
 
   class TestCase < ActiveSupport::TestCase
+    include ActiveJob::TestHelper if defined?(ActiveJob::TestHelper)
     include Prova::DSL
     include Prova::MinitestLifecycle
   end

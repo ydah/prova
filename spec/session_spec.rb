@@ -300,6 +300,13 @@ RSpec.describe Prova::Session do
     expect(results.map { |result| result.server_errors.map(&:message) }).to eq([["in the body"], ["in the stream"]])
   end
 
+  it "names the jobs that did not run in a test that fails" do
+    job = stub_const("NotifyJob", Class.new(ActiveJob::Base) { def perform = nil })
+    results = [true, false].map { |failed| run_test(failed: failed) { job.perform_later } } << run_test(failed: true) { nil }
+    hint = "[prova] Jobs that did not run: NotifyJob. Call perform_enqueued_jobs to run them"
+    expect(results.map { |result| result.lines.grep(/Jobs/) }).to eq([[hint], [], []])
+  end
+
   it "receives server-sent events and closes them after each test" do
     open = Concurrent::AtomicFixnum.new
     live = Class.new(ActionController::Base) do

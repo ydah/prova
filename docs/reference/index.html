@@ -314,6 +314,13 @@ page.clock.fast_forward(&quot;05:00&quot;) # Skips five minutes and fires the ti
 <p>The app runs in the test process. WebMock and <code>travel_to</code> work there for requests
 that Ruby sends and times that it renders, but do not change the browser.
 Prova removes routes and restores the clock of the browser after each test, unless the isolation is <code>none</code>.</p>
+<p>Rails keeps the jobs of a test, such as those of <code>broadcasts_to</code> and <code>broadcast_append_later_to</code>, until the test runs them.
+Put the expectation in the block, because the request of a click can still be on its way when the click returns.</p>
+<pre><code class="language-ruby">perform_enqueued_jobs do
+  root.get_by_role(&quot;button&quot;, name: &quot;Post&quot;).click
+  expect(root).to contain_text(&quot;Hello&quot;)
+end
+</code></pre>
 <h2 id="isolation">Isolation and configuration</h2>
 <p>Each test process owns a browser session. Use process-based parallelism,
 such as <code>parallelize(workers: 2)</code> in Minitest or the parallel_tests gem with RSpec.

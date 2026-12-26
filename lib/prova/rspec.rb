@@ -10,6 +10,8 @@ RSpec.configure do |config|
   # The browser client, and what a request passes before it reaches the app.
   config.filter_gems_from_backtrace "playwright-ruby-client", "concurrent-ruby", "puma", "rack", "rack-session", "railties", "propshaft"
   config.backtrace_exclusion_patterns << %r{/lib/prova/(?:rspec|watch)\.rb|/(?:exe|bin)/prova\b}
+  # The helpers of the other types in rspec-rails, such as perform_enqueued_jobs.
+  config.include RSpec::Rails::RailsExampleGroup, type: :browser if defined?(RSpec::Rails::RailsExampleGroup)
   config.include Prova::DSL, type: :browser
   # Reserve the place of the matchers here, so that modules included later take precedence.
   matchers = Module.new
@@ -39,10 +41,7 @@ RSpec.configure do |config|
   # Run inside rspec-rails’ transaction, before it rolls back.
   config.after(:each, type: :browser) do |example|
     result = Prova.session.finish_test(failed: !example.exception.nil?)
-    if result.artifacts.any?
-      lines = (example.metadata[:extra_failure_lines] ||= [])
-      result.artifacts.each { |path| lines << "[prova] #{path}" }
-    end
+    (example.metadata[:extra_failure_lines] ||= []).concat(result.lines) if result.lines.any?
     result.raise_if_failed!(Prova::JavaScriptError)
   end
 end

@@ -18,6 +18,12 @@ class CounterComponentBrowserTest < Prova::TestCase
     expect_element(frame.get_by_role("listitem")).to_have_text("牛乳を買う")
   end
 
+  test "ジョブからのブロードキャストを受け取れる" do
+    root = mount(inline: '<%= turbo_stream_from "todos" %><ul id="list"></ul>')
+    perform_enqueued_jobs { Turbo::StreamsChannel.broadcast_append_later_to("todos", target: "list", html: "<li>届いた行</li>") }
+    expect_element(root).to_contain_text("届いた行")
+  end
+
   test "アクセシビリティを検査する" do
     expect_element(mount(CounterComponent.new)).to_be_accessible
     error = assert_raises(Minitest::Assertion) { expect_element(mount("<button></button>")).to_be_accessible }

@@ -20,8 +20,11 @@ RSpec.describe TodoFrameComponent do
     root = mount(inline: '<%= turbo_stream_from "todos" %><ul id="list"></ul>')
 
     Turbo::StreamsChannel.broadcast_append_to("todos", target: "list", html: "<li>届いた行</li>")
+    Turbo::StreamsChannel.broadcast_append_later_to("todos", target: "list", html: "<li>ジョブの行</li>")
+    perform_enqueued_jobs
 
     expect(root.get_by_text("届いた行")).to be_visible
+    expect(root.get_by_text("ジョブの行")).to be_visible
   end
 
   it "Turbo Stream を適用できる" do
