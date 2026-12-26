@@ -31,6 +31,14 @@ RSpec.describe "Cookies" do
     expect { mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>') }.not_to output.to_stderr
   end
 
+  it "prints no Ruby warnings for Action Cable" do
+    verbose, $VERBOSE = $VERBOSE, true
+    sign_in_as("alice")
+    expect { mount(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>') }.not_to output.to_stderr
+  ensure
+    $VERBOSE = verbose
+  end
+
   it "waits for a subscription that replaces a rejected one" do
     sign_in_as("rejected")
     mount(inline: '<div id="source"><%= turbo_stream_from "greeting", channel: GreetingChannel %></div>')

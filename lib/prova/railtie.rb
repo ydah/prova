@@ -4,8 +4,12 @@ module Prova
   # A worker calls handle_exception for errors outside of commands, such as those in connect or a periodic timer.
   # The receiver depends on the Rails version: a connection, a channel, a socket or a proc.
   module CableErrors
+    module Receiver
+      def handle_exception = Prova.record_server_error($!)
+    end
+
     def invoke(receiver, ...)
-      receiver.define_singleton_method(:handle_exception) { Prova.record_server_error($!) }
+      receiver.extend(Receiver)
       super
     end
   end
