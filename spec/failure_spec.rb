@@ -15,7 +15,8 @@ RSpec.describe "Browser failure reporting" do
                                 "todos_controller.rb:3", "Prova does not have click_on. Use for example root.get_by_role", "Playwright::TimeoutError", "Timeout 300ms exceeded")
       # The line of the test or the app is easy to find in the backtrace.
       %w[playwright-ruby-client concurrent-ruby rack puma railties].each { |name| expect(output).not_to include("/gems/#{name}-") }
-      expect(output).not_to include("lib/prova/rspec.rb")
+      expect(output).not_to include("lib/prova/rspec.rb", "js_error_class")
+      expect(output).to match(%r{# \./spec/fixtures/failing\.rb:12$})
       # The page is gone when a closing channel raises.
       { "failure.png" => 9, "dom.html" => 9, "trace.zip" => 10 }.each do |name, expected|
         files = Dir.glob("#{dir}/*/#{name}")
@@ -25,6 +26,24 @@ RSpec.describe "Browser failure reporting" do
           expect(output).to include(path)
         end
       end
+    end
+  end
+
+  it "names the line of a Minitest test that breaks JavaScript" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "broken_test.rb")
+      File.write(path, <<~RUBY)
+        require "test_helper"
+        require "prova/minitest"
+
+        class BrokenTest < Prova::TestCase
+          test "breaks" do
+            mount('<button onclick="missing()">x</button>').get_by_role("button").click
+          end
+        end
+      RUBY
+      output, = Open3.capture2e({ "PROVA_TEST_ARTIFACTS" => dir }, RbConfig.ruby, "-Itest", path)
+      expect(output).to match(/BrokenTest#test_breaks \[.*broken_test\.rb:5\]:\nJavaScript errors on the page:/)
     end
   end
 end

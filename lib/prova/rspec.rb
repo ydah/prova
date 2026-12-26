@@ -51,6 +51,6 @@ RSpec.configure do |config|
     result = Prova.session.finish_test(failed: !example.exception.nil?)
     result.notes.unshift(*Prova::CapybaraHint.for(example.exception))
     (example.metadata[:extra_failure_lines] ||= []).concat(result.lines) if result.lines.any?
-    result.raise_if_failed!(Prova::JavaScriptError)
+    result.raise_if_failed!(Prova::JavaScriptError, example.metadata.values_at(:absolute_file_path, :line_number))
   end
 end

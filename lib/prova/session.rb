@@ -75,12 +75,13 @@ module Prova
         server_errors.any? || (config.fail_on_js_errors && js_errors.any?)
       end
 
-      def raise_if_failed!(js_error_class)
+      # The location of the test takes the place of a line in Prova.
+      def raise_if_failed!(js_error_class, location)
         return unless failed?(Prova.config)
 
         raise server_errors.first if server_errors.any?
 
-        raise js_error_class, "JavaScript errors on the page:\n#{js_errors.join("\n")}"
+        raise js_error_class, "JavaScript errors on the page:\n#{js_errors.join("\n")}", [location.join(":")]
       end
     end
 
