@@ -23,6 +23,10 @@ RSpec.describe "失敗の見え方", type: :browser do
     expect(root.locator("turbo-frame#boom")).to be_attached
   end
 
+  it "Capybara のメソッド: 代わりの書き方が分かる" do
+    mount("<button>Save</button>").click_on("Save")
+  end
+
   it "存在しない要素のクリック: 何を待っていたかが分かる" do
     root = mount CounterComponent.new
 

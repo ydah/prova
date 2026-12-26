@@ -17,6 +17,7 @@ module Prova
 
     def render(renderable = nil, assigns: {}, **options, &block)
       kept = controller.instance_variables
+      check(renderable, options)
       raise ArgumentError, "mount does not use #{options.keys.join(", ")} with a component or HTML" if renderable && options.any?
 
       # A view gets the instance variables of its controller.
@@ -83,5 +84,15 @@ module Prova
     end
 
     def view_context = controller.view_context
+
+    # Rails reads a string and a class in another way than mount.
+    def check(renderable, options)
+      raise ArgumentError, "mount needs a component, HTML or an option such as partial:" if renderable.nil? && options.empty?
+      raise ArgumentError, "mount got a class. Pass an instance, such as #{renderable}.new" if renderable.is_a?(Class) && !renderable.respond_to?(:render_in)
+      return unless renderable.is_a?(String) && renderable.match?(%r{\A[\w-]+(?:/[\w-]+)+\z})
+
+      option = %w[template partial].find { |kind| controller.lookup_context.exists?(renderable, [], kind == "partial") }
+      warn "[prova] mount shows #{renderable.inspect} as text. To render the file, use #{option}: #{renderable.inspect}" if option
+    end
   end
 end

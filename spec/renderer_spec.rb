@@ -10,6 +10,14 @@ RSpec.describe Prova::Renderer do
 
   before { Rails.application.reload_routes_unless_loaded }
 
+  it "explains what mount cannot render" do
+    expect { renderer.render(nil) }.to raise_error(ArgumentError, /needs a component, HTML or an option/)
+    expect { renderer.render(CounterComponent) }.to raise_error(ArgumentError, /such as CounterComponent\.new/)
+    expect { renderer.render("todos/index") }.to output(%r{use template: "todos/index"}).to_stderr
+    expect { renderer.render("todos/todo") }.to output(%r{use partial: "todos/todo"}).to_stderr
+    expect { renderer.render("and/or") }.not_to output.to_stderr
+  end
+
   it "renders with the URL of a request" do
     source = "<%= request.fullpath %> <%= params[:x] %> <%= url_for(x: 2) %> <%= todos_url %>"
     renderer.with_request_url("/todos?x=1") do

@@ -25,6 +25,7 @@ module Prova
 
     def after_teardown
       result = Prova.session.finish_test(failed: !passed? && !skipped?)
+      result.notes.unshift(*CapybaraHint.for(failures.first&.error))
       result.lines.each { |line| puts line }
       result.raise_if_failed!(::Minitest::Assertion)
     ensure

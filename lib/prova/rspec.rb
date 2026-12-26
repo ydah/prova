@@ -13,6 +13,14 @@ RSpec.configure do |config|
   # The helpers of the other types in rspec-rails, such as perform_enqueued_jobs.
   config.include RSpec::Rails::RailsExampleGroup, type: :browser if defined?(RSpec::Rails::RailsExampleGroup)
   config.include Prova::DSL, type: :browser
+  # RSpec has a matcher of this name. It ignores the block, and the test passes without the expectations in it.
+  config.include(Module.new do
+    def within(*, &block)
+      return super if block.nil? || method(:within).super_method.owner != RSpec::Matchers
+
+      raise NoMethodError.new("undefined method 'within'", :within, receiver: self)
+    end
+  end, type: :browser)
   # Reserve the place of the matchers here, so that modules included later take precedence.
   matchers = Module.new
   config.include matchers, type: :browser
@@ -41,6 +49,7 @@ RSpec.configure do |config|
   # Run inside rspec-rails’ transaction, before it rolls back.
   config.after(:each, type: :browser) do |example|
     result = Prova.session.finish_test(failed: !example.exception.nil?)
+    result.notes.unshift(*Prova::CapybaraHint.for(example.exception))
     (example.metadata[:extra_failure_lines] ||= []).concat(result.lines) if result.lines.any?
     result.raise_if_failed!(Prova::JavaScriptError)
   end
