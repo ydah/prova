@@ -41,6 +41,8 @@ module Prova
     HARNESS_PATH = "/__prova__/harness"
     ROOT = "#prova-root"
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
+    # Console messages about a problem that affects every test. The second is from stimulus-loading.
+    APP_WARNINGS = /\A(\[prova\] Turbo dropped|Failed to (register|autoload) controller: )/
     # innerHTML leaves out shadow roots.
     DOM_JS = <<~JS
       () => {
@@ -385,10 +387,12 @@ module Prova
         next if message.text.empty?
 
         record(@console, "[#{message.type}] #{message.text}#{origin(message)}")
-        next if @warned_assets || !message.text.start_with?("[prova] Turbo dropped")
+        # Firefox does not describe the error.
+        text = message.text.lines.first.chomp.delete_suffix(" JSHandle@object")
+        next if !text.match?(APP_WARNINGS) || (@warned ||= []).include?(text)
 
-        @warned_assets = true
-        warn message.text
+        @warned << text
+        warn "[prova] #{text.delete_prefix("[prova] ")}"
       end)
       @context.on("prova_dialog", lambda do |dialog|
         @dialogs += [dialog]
@@ -681,7 +685,7 @@ module Prova
         id, src = reason.delete_prefix("frame:").split(" ", 2)
         warn "[prova] Turbo Frame #{id.inspect} did not load #{src}"
       elsif reason&.start_with?("files:")
-        urls = reason.delete_prefix("files:").split - (@unloaded ||= [])
+        urls = reason.delete_prefix("files:").split("\n") - (@unloaded ||= [])
         @unloaded += urls
         rest = " and #{urls.size - 3} more" if urls.size > 3
         warn "[prova] The page did not load #{urls.first(3).join(", ")}#{rest}" if urls.any?

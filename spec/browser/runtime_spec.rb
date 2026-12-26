@@ -9,6 +9,27 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { expect(root.inner_text).to have_text("text") }.to raise_error(Prova::Error, /have_text checks an element.*String/)
   end
 
+  it "names a file that a module imports and that did not load" do
+    page.route("**/outer.js", ->(route, _) { route.fulfill(contentType: "text/javascript", body: 'import "./typo.js"') })
+    failed = "new Promise(done => addEventListener('error', () => setTimeout(done), { once: true, capture: true }))"
+    page.evaluate("window.failed = #{failed}; undefined")
+    warning = %r{\A\[prova\] The page did not load http://\S+/typo\.js\n\z}
+    expect do
+      mount '<script type="module">import "/outer.js"</script>'
+      page.evaluate("window.failed")
+      mount "<p>after</p>"
+    end.to output(warning).to_stderr
+  end
+
+  it "names a missing file that keeps a Stimulus controller from connecting" do
+    page.route("**/late_controller.js", ->(route, _) { route.fulfill(contentType: "text/javascript", body: 'import "./typo.js"') })
+    mount '<script type="module">import("/late_controller.js").catch(() => { window.tried = true })</script>'
+    page.wait_for_function("window.tried")
+    allow(Prova.config).to receive(:settle_timeout).and_return(100)
+    expect { mount '<p data-controller="late"></p>' }
+      .to output(%r{waiting for stimulus:late\. The page did not load http://\S+/typo\.js$}).to_stderr
+  end
+
   it "names the style sheets and scripts that did not load, once" do
     fail_to_load = <<~JS
       () => new Promise((resolve) => {

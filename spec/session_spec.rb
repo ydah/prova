@@ -1022,6 +1022,13 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "says once why Stimulus could not load a controller" do
+    log = "console.error('Failed to register controller: typo (controllers/typo_controller)', new TypeError('no such file'))"
+    reason = " TypeError: no such file" unless ENV["PROVA_BROWSER"] == "firefox"
+    expect { 2.times { run_test { |page| page.evaluate(log) } } }
+      .to output("[prova] Failed to register controller: typo (controllers/typo_controller)#{reason}\n").to_stderr
+  end
+
   it "saves the open shadow roots of a failing test" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir
