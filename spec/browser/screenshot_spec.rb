@@ -72,6 +72,39 @@ RSpec.describe "Screenshot comparison" do
       expect(File.binread(copy)).to eq(File.binread(Dir.glob("#{File.dirname(@file)}/__screenshots__/*").first))
     end
 
+    it "takes one image if it is the baseline" do
+      compare("")
+      box = page.locator("#box")
+      images = 0
+      box.define_singleton_method(:screenshot) { |**options| super(**options).tap { images += 1 } }
+      expect(Prova::Screenshot.new("box", @file, 5_000).matches?(box)).to be(true)
+      expect(images).to eq(1)
+    end
+
+    it "shows what keeps changing" do
+      box = mount('<div id="box" style="width: 20px; height: 10px"></div>').locator("#box")
+      box.evaluate(<<~JS)
+        (box) => {
+          let count = 0;
+          const paint = () => {
+            box.style.background = `rgb(${count++ % 256}, 0, 0)`;
+            if (box.isConnected) requestAnimationFrame(paint);
+          };
+          paint();
+        }
+      JS
+      screenshot = Prova::Screenshot.new("box", @file, 1_500)
+      expect(screenshot.matches?(box)).to be(false)
+      expect(screenshot.failure_message).to match(/did not stabilize within 1500ms \(200 pixels changed between the last two images\)/)
+      expect(File).to exist(screenshot.failure_message[/red in (.+)/, 1])
+      expect(Dir.glob("#{File.dirname(@file)}/__screenshots__/*")).to be_empty
+    end
+
+    it "reports an element that is not there" do
+      mount("<p>Hi</p>")
+      expect { Prova::Screenshot.new("box", @file, 200).matches?(page.locator("#box")) }.to raise_error(Playwright::TimeoutError, /#box/)
+    end
+
     it "compares a whole page" do
       compare("")
       matches = -> { Prova::Screenshot.new("page", @file, 5_000).matches?(page) }

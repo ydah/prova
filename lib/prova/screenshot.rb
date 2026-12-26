@@ -54,62 +54,79 @@ module Prova
     def does_not_match?(locator) = !matches?(locator) && @differs
 
     def matches?(locator)
-      image = stable_image(locator)
-      unless image
+      update = ENV["PROVA_UPDATE_SCREENSHOTS"] == "1"
+      baseline = File.binread(@path) if !update && File.exist?(@path)
+      stable, image, previous = capture(locator, baseline)
+      unless stable
         @failure_message = "Screenshot did not stabilize within #{@timeout}ms"
+        if previous
+          difference, diff = compare(locator, previous, image, 0)
+          @failure_message += " (#{difference} between the last two images). #{save_images(image, diff)}"
+        end
         return false
       end
 
-      actual = File.join(Prova.config.artifacts_dir, File.expand_path(@path).delete_prefix(Dir.pwd))
-      update = ENV["PROVA_UPDATE_SCREENSHOTS"] == "1"
-      if update || !File.exist?(@path)
-        FileUtils.mkdir_p(File.dirname(@path))
-        File.atomic_write(@path) { |file| file.write(image) }
+      unless baseline
+        save(@path, image)
         return true if update
 
-        save(actual, image)
-        @failure_message = "Created #{@path}. Review the baseline and rerun the test. A copy is in #{actual}"
+        save(artifact, image)
+        @failure_message = "Created #{@path}. Review the baseline and rerun the test. A copy is in #{artifact}"
         return false
       end
-
-      baseline = File.binread(@path)
       return true if image == baseline
 
-      # A description of the difference and an image that marks it, or nil if the images match.
-      page = locator.respond_to?(:page) ? locator.page : locator
-      difference, diff = page.evaluate(COMPARE_JS, arg: [[baseline, image].map { |png| [png].pack("m0") }, @max_diff_pixels])
+      difference, diff = compare(locator, baseline, image, @max_diff_pixels)
       return true unless difference
 
       @differs = true
-      save(actual, image)
-      @failure_message = "Screenshot differs from #{@path} (#{difference}). Actual image saved to #{actual}"
-      if diff
-        diff_path = actual.delete_suffix(".png") + "-diff.png"
-        save(diff_path, diff.unpack1("m0"))
-        @failure_message += ". Changed pixels are red in #{diff_path}"
-      end
+      @failure_message = "Screenshot differs from #{@path} (#{difference}). #{save_images(image, diff)}"
       false
     end
 
     private
 
+    def artifact = File.join(Prova.config.artifacts_dir, File.expand_path(@path).delete_prefix(Dir.pwd))
+
     def save(path, image)
       FileUtils.mkdir_p(File.dirname(path))
-      File.binwrite(path, image)
+      File.atomic_write(path) { |file| file.write(image) }
     end
 
-    def stable_image(locator)
+    # Returns where the images are.
+    def save_images(image, diff)
+      save(artifact, image)
+      return "Actual image saved to #{artifact}" unless diff
+
+      diff_path = artifact.delete_suffix(".png") + "-diff.png"
+      save(diff_path, diff.unpack1("m0"))
+      "Actual image saved to #{artifact}. Changed pixels are red in #{diff_path}"
+    end
+
+    # Returns a description of the difference and an image that marks it, or nil if the images match.
+    def compare(locator, before, after, limit)
+      page = locator.respond_to?(:page) ? locator.page : locator
+      page.evaluate(COMPARE_JS, arg: [[before, after].map { |png| [png].pack("m0") }, limit])
+    end
+
+    # Returns whether the image is the baseline or stopped changing, and the last two images.
+    def capture(locator, baseline)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) + @timeout
-      previous = nil
+      image = previous = nil
       loop do
         remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)
-        return if remaining <= 0
+        return [false, image, previous] if remaining <= 0
 
         current = locator.screenshot(**@capture, timeout: remaining)
-        return current if previous == current
+        return [true, current] if [baseline, image].include?(current)
 
-        previous = current
+        previous = image
+        image = current
       end
+    rescue Playwright::TimeoutError
+      raise unless image
+
+      [false, image, previous]
     end
   end
 end

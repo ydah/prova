@@ -447,7 +447,8 @@ Set <code>config.axe_path</code> if axe-core is not in <code>node_modules</code>
 <pre><code class="language-ruby">expect(button).to match_screenshot(&quot;save&quot;)            # RSpec
 expect_element(button).to_match_screenshot(&quot;save&quot;)   # Minitest
 </code></pre>
-<p>Use a unique name per test file. Prova waits for two identical captures.
+<p>Use a unique name per test file. Prova waits until a capture
+equals the baseline or the previous capture. If the element keeps changing, the failure shows where.
 The first run writes a PNG under <code>__screenshots__</code> beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set <code>PROVA_UPDATE_SCREENSHOTS=1</code> for a targeted

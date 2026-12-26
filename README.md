@@ -387,7 +387,8 @@ expect(button).to match_screenshot("save")            # RSpec
 expect_element(button).to_match_screenshot("save")   # Minitest
 ```
 
-Use a unique name per test file. Prova waits for two identical captures.
+Use a unique name per test file. Prova waits until a capture
+equals the baseline or the previous capture. If the element keeps changing, the failure shows where.
 The first run writes a PNG under `__screenshots__` beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set `PROVA_UPDATE_SCREENSHOTS=1` for a targeted
