@@ -869,8 +869,11 @@ RSpec.describe Prova::Session do
 
   it "reports a harness that fails to render once" do
     allow(Prova.config).to receive(:layout).and_return("missing")
-    result = run_test { |page| page.url }
-    expect(result.server_errors.map(&:message)).to match([/missing/])
+    session.begin_test("test", unit: "file")
+    expect { session.mount("<p>x</p>") }.to raise_error(ActionView::MissingTemplate, /missing/)
+    expect(session.finish_test(failed: true).server_errors).to be_empty
+    allow(Prova.config).to receive(:layout).and_call_original
+    run_test { expect(session.mount("<p>next</p>").inner_text).to eq("next") }
   end
 
   %i[test context].each do |isolation|

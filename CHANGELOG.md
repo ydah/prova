@@ -49,7 +49,7 @@
 - Raise an error for an option that `mount` does not use, such as `mount("<p>text</p>", navigat: true)`
 - Leave the lines of the Playwright client, Rack and Puma out of RSpec backtraces, so that the line of the test or the app is easy to find. `rspec -b` shows them
 - Name the command to run if the npm package, the browser or Node.js is missing, and warn if the npm package has another version than the Ruby client expects
-- Explain why the harness does not load if `config.hosts` or `config.force_ssl` blocks it, if the app redirects it, or if Rails started without Prova
+- Explain why the harness does not load if the layout raises an error, such as for an asset that is not built, if `config.hosts` or `config.force_ssl` blocks it, if the app redirects it, or if Rails started without Prova
 - Keep the artifacts of failing tests that have the same description, such as those of a shared group
 - Keep the artifacts of failing RSpec examples without a description, such as `it { is_expected.to have_text("1") }`
 - Save the actual image and the diff of a screenshot in the same directories as its baseline, so that files with the same name do not overwrite them

@@ -586,9 +586,11 @@ module Prova
       @personal = @context.cookies.any? || WardenSession.pending?
       response = page.goto(HARNESS_PATH)
       raise Error, "The app redirected to #{response.url} instead of showing #{HARNESS_PATH}" unless response.url.end_with?(HARNESS_PATH)
-      # The server reports the error behind a 5xx answer. Do not cause it again after the test.
-      @context_stale = true if response.status >= 500
-      return unless (400..499).cover?(response.status)
+      return if response.status < 400
+
+      # Do not cause the error again after the test.
+      @context_stale = true
+      raise @server.take_errors.last || Error.new("The app answered #{response.status} for #{HARNESS_PATH}. See log/test.log") if response.status >= 500
 
       raise Error, "The app answered #{response.status} for #{HARNESS_PATH}. If you set config.hosts, add #{server.host.inspect} for the test environment"
     rescue Playwright::Error
