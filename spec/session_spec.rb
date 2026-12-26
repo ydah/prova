@@ -891,6 +891,42 @@ RSpec.describe Prova::Session do
     end
   end
 
+  {
+    "an interval" => "setInterval(change, 5)",
+    "a chain of timeouts" => "(function next() { change(); setTimeout(next, 5) })()",
+    "a timeout" => "setTimeout(change, 80)",
+    "an animation" => "(function next() { change(); requestAnimationFrame(next) })()"
+  }.each do |name, start|
+    it "does not run #{name} in the next test" do
+      run_test do |page|
+        session.mount("<p></p>")
+        page.evaluate("() => { const change = () => document.querySelector('p')?.append('late'); #{start} }")
+      end
+      run_test do |page|
+        text = session.mount("<p>next</p>")
+        page.wait_for_timeout(120)
+        expect(text.inner_text).to eq("next")
+      end
+    end
+  end
+
+  it "keeps the page after timers that ran or that the test stopped" do
+    run_test do |page|
+      session.mount("<p></p>")
+      page.evaluate(<<~JS)
+        () => {
+          window.kept = true;
+          clearTimeout(setTimeout(() => {}, 9999));
+          clearInterval(setInterval(() => {}, 5));
+          clearTimeout(setInterval(() => {}, 5));
+          cancelAnimationFrame(requestAnimationFrame(() => {}));
+          return new Promise((done) => setTimeout(() => requestAnimationFrame(() => setTimeout(done))));
+        }
+      JS
+    end
+    run_test { |page| expect(page.evaluate("window.kept")).to be(true) }
+  end
+
   it "keeps the page for a test that only types" do
     run_test { |page| page.evaluate("window.kept = true") && page.keyboard.press("Shift") }
     run_test { |page| expect(page.evaluate("window.kept")).to be(true) }
