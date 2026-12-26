@@ -83,7 +83,11 @@ module Prova
       end
     end
 
-    def view_context = controller.view_context
+    def view_context
+      return controller.view_context if controller.respond_to?(:view_context)
+
+      raise Error, "#{controller.class} cannot render views. Set config.render_controller to a controller that inherits from ActionController::Base"
+    end
 
     # Rails reads a string and a class in another way than mount.
     def check(renderable, options)

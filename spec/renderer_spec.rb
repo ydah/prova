@@ -18,6 +18,13 @@ RSpec.describe Prova::Renderer do
     expect { renderer.render("and/or") }.not_to output.to_stderr
   end
 
+  it "names the setting to change for a controller of an API-only app" do
+    renderer.with_controller_class(stub_const("ApiController", Class.new(ActionController::API))) do
+      expect(renderer.render("<p>Hello</p>")).to eq("<p>Hello</p>")
+      expect { render("Hello") }.to raise_error(Prova::Error, /ApiController cannot render views\. Set config\.render_controller/)
+    end
+  end
+
   it "renders with the URL of a request" do
     source = "<%= request.fullpath %> <%= params[:x] %> <%= url_for(x: 2) %> <%= todos_url %>"
     renderer.with_request_url("/todos?x=1") do
