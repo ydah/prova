@@ -361,7 +361,7 @@ PROVA_BROWSER=firefox bundle exec rspec spec/browser
 PROVA_BROWSER=webkit bin/rails test test/browser
 </code></pre>
 <h2 id="debug">Debug failures</h2>
-<p>Uncaught JavaScript errors fail the test. Server exceptions propagate with
+<p>Uncaught JavaScript errors fail the test. With a source map, they name the source file instead of the bundle. Server exceptions propagate with
 their Ruby backtraces, also from Action Cable. Errors in a <code>stream_from</code> block only reach the Rails log.
 A failed expectation in a <code>page.route</code>, <code>page.on</code> or
 <code>page.expose_function</code> handler fails the test. Prova waits up to <code>settle_timeout</code> for handlers that are still running when the test ends. Look in <code>tmp/prova</code> for <code>failure.png</code>, <code>dom.html</code> and

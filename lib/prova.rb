@@ -20,6 +20,7 @@ module Prova
   autoload :Screenshot, "prova/screenshot"
   autoload :Server, "prova/server"
   autoload :Session, "prova/session"
+  autoload :SourceMap, "prova/source_map"
   autoload :ViewComponentRenderer, "prova/view_component_renderer"
   autoload :WardenSession, "prova/warden_session"
 end

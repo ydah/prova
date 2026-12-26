@@ -221,7 +221,11 @@ module Prova
 
     def collect_errors(result)
       result.server_errors.concat(@server.take_errors)
-      result.js_errors.concat(@lock.synchronize { @page_errors.slice!(0..) })
+      errors = @lock.synchronize { @page_errors.slice!(0..) }
+      return if errors.empty?
+
+      source_map = SourceMap.new(@server.base_url, Rails.application)
+      result.js_errors.concat(errors.map { |error| source_map.resolve(error) })
     end
 
     def reset_page(result)
