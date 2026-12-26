@@ -70,11 +70,19 @@ module Prova
     def to_be_accessible(**options)
       check = Accessibility.new(**options)
       @test_case.assert check.matches?(@target), check.failure_message
+      self
     end
 
     def to_match_screenshot(name, **options)
       screenshot = Screenshot.new(name, caller_locations(1, 1).first.path, @timeout, **options)
       @test_case.assert screenshot.matches?(@target), screenshot.failure_message
+      self
+    end
+
+    def not_to_match_screenshot(name, **options)
+      screenshot = Screenshot.new(name, caller_locations(1, 1).first.path, @timeout, **options)
+      @test_case.assert screenshot.does_not_match?(@target), screenshot.failure_message_when_negated
+      self
     end
 
     def method_missing(name, *args, **kwargs)

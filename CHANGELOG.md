@@ -53,6 +53,7 @@
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Warn when `mount` gets the path of a template as HTML, such as `mount("todos/index")`, and explain a component class without `.new`
 - Compare screenshots in the browser. A long page that differs took seconds, and Prova no longer needs ChunkyPNG
+- Add `not_to_match_screenshot` for Minitest, and accept another expectation after `to_match_screenshot` and `to_be_accessible`
 - Take one image instead of two if a screenshot matches its baseline
 - Show which pixels keep changing if a screenshot does not stabilize, instead of a Playwright timeout of a few milliseconds
 - Save a copy of a new screenshot baseline under `tmp/prova`, to download it from CI

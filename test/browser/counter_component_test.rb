@@ -30,6 +30,23 @@ class CounterComponentBrowserTest < Prova::TestCase
     assert_includes error.message, "button-name"
   end
 
+  test "続けて検査できる" do
+    expect_element(mount(CounterComponent.new)).to_be_accessible.to_contain_text("0")
+  end
+
+  test "スクリーンショットを比べる" do
+    Dir.mktmpdir do |dir|
+      root = mount("<p>Save</p>")
+      check = ->(code) { instance_eval("->(root) { expect_element(root).#{code} }", File.join(dir, "a_test.rb")).call(root) }
+
+      assert_includes assert_raises(Minitest::Assertion) { check.call('not_to_match_screenshot("a")') }.message, "Created"
+      check.call('to_match_screenshot("a").to_have_text("Save")')
+      assert_includes assert_raises(Minitest::Assertion) { check.call('not_to_match_screenshot("a")') }.message, "not to match"
+      root.evaluate("(root) => { root.textContent = 'Changed' }")
+      check.call('not_to_match_screenshot("a").to_have_text("Changed")')
+    end
+  end
+
   test "checks an attribute with its value" do
     link = mount('<a href="/up">up</a>').get_by_role("link")
 

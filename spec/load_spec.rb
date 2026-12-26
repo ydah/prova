@@ -5,7 +5,7 @@ RSpec.describe "Loading Prova" do
     script = <<~RUBY
       require "prova"
       require "prova/minitest"
-      puts $LOADED_FEATURES.grep(%r{/playwright\\.rb|/puma/server\\.rb|/chunky_png\\.rb})
+      puts $LOADED_FEATURES.grep(%r{/playwright\\.rb|/puma/server\\.rb})
       Prova::Session
       puts defined?(Playwright) && "loaded on demand"
     RUBY
