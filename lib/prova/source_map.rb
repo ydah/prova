@@ -15,7 +15,7 @@ module Prova
     end
 
     def resolve(text)
-      text.gsub(/#{Regexp.escape(@base_url)}([^\s():]+):(\d+):(\d+)/) do |position|
+      text.gsub(/#{Regexp.escape(@base_url)}([^\s():]+\.m?js):(\d+):(\d+)/) do |position|
         locate(Regexp.last_match(1), Regexp.last_match(2).to_i, Regexp.last_match(3).to_i) || position
       end
     end

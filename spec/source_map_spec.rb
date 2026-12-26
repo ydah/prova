@@ -24,6 +24,11 @@ RSpec.describe Prova::SourceMap do
     expect(resolve("http://127.0.0.1:1/assets/app-1.js:3:5")).to eq("src/a.js:3:3")
   end
 
+  it "does not request a page again for the position of an inline script" do
+    files["/todos/1"] = files["/assets/app-1.js"]
+    expect(resolve("http://127.0.0.1:1/todos/1:3:5")).to eq("http://127.0.0.1:1/todos/1:3:5")
+  end
+
   it "keeps a position that no map covers" do
     ["http://127.0.0.1:1/assets/app-1.js:1:1", "http://127.0.0.1:1/assets/none.js:3:5", "https://example.com/assets/app-1.js:3:5"].each do |text|
       expect(resolve(text)).to eq(text)

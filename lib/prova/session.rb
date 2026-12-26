@@ -221,11 +221,12 @@ module Prova
 
     def collect_errors(result)
       result.server_errors.concat(@server.take_errors)
-      errors = @lock.synchronize { @page_errors.slice!(0..) }
-      return if errors.empty?
+      result.js_errors.concat(name_sources(@lock.synchronize { @page_errors.slice!(0..) }))
+    end
 
-      source_map = SourceMap.new(@server.base_url, Rails.application)
-      result.js_errors.concat(errors.map { |error| source_map.resolve(error) })
+    def name_sources(lines)
+      source_map = SourceMap.new(@server.base_url, Rails.application) if lines.any?
+      lines.map { |line| source_map.resolve(line) }
     end
 
     def reset_page(result)
@@ -372,7 +373,7 @@ module Prova
         record(@page_errors, describe_error(event.error)) unless @resetting && event.error.message.match?(INTERRUPTED)
       end)
       @context.on("console", lambda do |message|
-        record(@console, "[#{message.type}] #{message.text}")
+        record(@console, "[#{message.type}] #{message.text}#{origin(message)}")
         next if @warned_assets || !message.text.start_with?("[prova] Turbo dropped")
 
         @warned_assets = true
@@ -632,8 +633,16 @@ module Prova
       artifacts || []
     end
 
+    # Lines and columns start at 0. Both are 0 for a file that did not load.
+    def origin(message)
+      url, line, column = message.location&.values_at("url", "line", "column")
+      return unless url&.start_with?("http")
+
+      line.zero? && column.zero? ? " (#{url})" : " (#{url}:#{line + 1}:#{column + 1})"
+    end
+
     def save_console(dir)
-      lines = @lock.synchronize { @console.dup }
+      lines = name_sources(@lock.synchronize { @console.dup })
       return [] if lines.empty?
 
       FileUtils.mkdir_p(dir)

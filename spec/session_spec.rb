@@ -1014,6 +1014,27 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "saves where each line of the console comes from" do
+    Dir.mktmpdir do |dir|
+      config.artifacts_dir = dir
+      map = { version: 3, sources: ["../../javascript/controllers/broken_controller.js"], mappings: ";;AACA" }
+      script = "\n\nconsole.warn('look here')\n//# sourceMappingURL=data:application/json;base64,#{[JSON.generate(map)].pack("m0")}"
+      allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+        env["PATH_INFO"] == "/bundle.js" ? [200, { "content-type" => "text/javascript" }, [script]] : call.call(env)
+      end
+      result = run_test(failed: true) do |page|
+        page.evaluate("console.log('evaluated')")
+        load = "([tag, src]) => new Promise(done => { const el = document.createElement(tag); el.onload = el.onerror = done; el.src = src; document.body.append(el) })"
+        page.evaluate(load, arg: ["script", "/bundle.js"])
+        page.evaluate(load, arg: ["img", "/none.png"])
+      end
+      log = File.read(result.artifacts.grep(/console\.log/).first)
+      expect(log).to include("[log] evaluated\n", "[warning] look here (app/javascript/controllers/broken_controller.js:2:1)\n")
+      # Firefox does not log files that it cannot load.
+      expect(log).to match(%r{404 \(Not Found\) \(http://[^/]+/none\.png\)$}) unless ENV["PROVA_BROWSER"] == "firefox"
+    end
+  end
+
   it "retains errors raised during reset and clears them before the next test" do
     Dir.mktmpdir do |dir|
       config = Prova::Configuration.new
