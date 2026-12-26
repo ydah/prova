@@ -54,6 +54,7 @@ module Prova
     def does_not_match?(locator) = !matches?(locator) && @differs
 
     def matches?(locator)
+      FileUtils.rm_f([artifact, diff_artifact])
       update = ENV["PROVA_UPDATE_SCREENSHOTS"] == "1"
       baseline = File.binread(@path) if !update && File.exist?(@path)
       stable, image, previous = capture(locator, baseline)
@@ -88,6 +89,8 @@ module Prova
 
     def artifact = File.join(Prova.config.artifacts_dir, File.expand_path(@path).delete_prefix(Dir.pwd))
 
+    def diff_artifact = "#{artifact.delete_suffix(".png")}-diff.png"
+
     def save(path, image)
       FileUtils.mkdir_p(File.dirname(path))
       File.atomic_write(path) { |file| file.write(image) }
@@ -98,9 +101,8 @@ module Prova
       save(artifact, image)
       return "Actual image saved to #{artifact}" unless diff
 
-      diff_path = artifact.delete_suffix(".png") + "-diff.png"
-      save(diff_path, diff.unpack1("m0"))
-      "Actual image saved to #{artifact}. Changed pixels are red in #{diff_path}"
+      save(diff_artifact, diff.unpack1("m0"))
+      "Actual image saved to #{artifact}. Changed pixels are red in #{diff_artifact}"
     end
 
     # Returns a description of the difference and an image that marks it, or nil if the images match.

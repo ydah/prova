@@ -114,6 +114,14 @@ RSpec.describe "Screenshot comparison" do
       expect(matches.call).to be(false)
     end
 
+    it "removes the images of a difference that is gone" do
+      compare("")
+      images = compare("background: #000").last.scan(/(?:saved to|red in) (.+?\.png)/).flatten
+      expect(images.map { |path| File.exist?(path) }).to eq([true, true])
+      compare("")
+      expect(images.map { |path| File.exist?(path) }).to eq([false, false])
+    end
+
     it "names the characters that a name can have" do
       expect { match_screenshot("保存-button_1") }.not_to raise_error
       expect { match_screenshot("save button") }.to raise_error(ArgumentError, /letters, digits, - and _.*"save button"/)

@@ -1125,6 +1125,19 @@ RSpec.describe Prova::Session do
     expect([first, second].map { |path| File.read(path) }).to eq(%w[a_spec.rb b_spec.rb])
   end
 
+  it "removes the artifacts of a test when it runs again, and keeps those of the others" do
+    config.artifacts_dir = @browser_dir
+    fixed, broken = ["fixed", "broken"].map { |name| run_test(name, failed: true) { session.mount(name) }.artifacts }
+    session.stop
+    again = described_class.new(config)
+    again.begin_test("fixed", unit: "file")
+    again.finish_test(failed: false)
+    expect(fixed.map { |path| File.exist?(path) }).to all(be(false))
+    expect(broken.map { |path| File.exist?(path) }).to all(be(true))
+  ensure
+    again&.stop
+  end
+
   it "keeps the artifacts of failing tests with the same name in one file, such as those of a shared group" do
     config.artifacts_dir = @browser_dir
     config.trace = :on

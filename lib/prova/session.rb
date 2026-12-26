@@ -162,7 +162,6 @@ module Prova
     def begin_test(name, unit: nil, isolation: nil)
       @test_name = name
       @test = Object.new
-      @artifact_dir = nil
       test_adapter&.then { |adapter| [adapter.enqueued_jobs, adapter.performed_jobs].each(&:clear) }
       if @mounted_early
         warn "[prova] A component mounted outside of a test, such as in before(:all), does not stay on the page. Mount it in each test"
@@ -171,6 +170,8 @@ module Prova
       start
       previous = @isolation
       @isolation = config.validate_isolation(isolation || config.isolation)
+      # What this test left in an earlier run looks like a failure of this one.
+      FileUtils.rm_rf(@artifact_dir = artifact_path(name, unit))
       replace_context if @context_stale && previous == :none && @isolation != :none
       isolate(unit, previous)
       @context.tracing.start_chunk(title: name) if tracing?
@@ -226,7 +227,7 @@ module Prova
       if failed || result.failed?(config)
         waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
         result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
-        result.artifacts.concat(capture_failure(@test_name, result.notes))
+        result.artifacts.concat(capture_failure(result.notes))
       end
 
       reset_page(result)
@@ -645,7 +646,7 @@ module Prova
 
     def stop_trace(result, failed:)
       if config.trace == :on || failed || result.failed?(config)
-        path = File.join(artifact_dir(@test_name), "trace.zip")
+        path = File.join(@artifact_dir, "trace.zip")
         FileUtils.mkdir_p(File.dirname(path))
       end
       @context.tracing.stop_chunk(path: path)
@@ -654,8 +655,8 @@ module Prova
       warn "[prova] Could not save trace: #{e.message}"
     end
 
-    def capture_failure(name, notes)
-      dir = artifact_dir(name)
+    def capture_failure(notes)
+      dir = @artifact_dir
       artifacts = save_console(dir)
       return artifacts unless @page
 
@@ -689,14 +690,12 @@ module Prova
       [path]
     end
 
-    def artifact_dir(name)
-      @artifact_dir ||= begin
-        slug = name.to_s.gsub(/[^\p{Alnum}_-]+/, "_")[0, 60]
-        path = File.join(config.artifacts_dir, "#{slug}-#{Digest::SHA256.hexdigest("#{@unit} #{name}")[0, 10]}")
-        # Tests in one file can have the same name, such as those of a shared group.
-        count = (@artifact_counts ||= Hash.new(0))[path] += 1
-        count == 1 ? path : "#{path}-#{count}"
-      end
+    def artifact_path(name, unit)
+      slug = name.to_s.gsub(/[^\p{Alnum}_-]+/, "_")[0, 60]
+      path = File.join(config.artifacts_dir, "#{slug}-#{Digest::SHA256.hexdigest("#{unit} #{name}")[0, 10]}")
+      # Tests in one file can have the same name, such as those of a shared group.
+      count = (@artifact_counts ||= Hash.new(0))[path] += 1
+      count == 1 ? path : "#{path}-#{count}"
     end
 
     def warn_unsettled(reason)
