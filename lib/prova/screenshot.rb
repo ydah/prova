@@ -1,12 +1,35 @@
 # frozen_string_literal: true
 
 require "active_support/core_ext/file/atomic"
-require "chunky_png"
 
 module Prova
   class Screenshot
     CAPTURE = { animations: "disabled", caret: "hide", scale: "css" }.freeze
-    CHANGED = ChunkyPNG::Color.rgb(255, 0, 0)
+    # The browser reads and writes a PNG much faster than Ruby. A Content Security Policy does not apply to this.
+    COMPARE_JS = <<~JS
+      async ([images, limit]) => {
+        const [before, after] = await Promise.all(images.map(async (base64) => {
+          const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+          const canvas = Object.assign(document.createElement("canvas"), { width: bitmap.width, height: bitmap.height });
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          context.drawImage(bitmap, 0, 0);
+          return { canvas, context, data: context.getImageData(0, 0, canvas.width, canvas.height), size: `${canvas.width}x${canvas.height}` };
+        }));
+        if (before.size !== after.size) return [`size changed from ${before.size} to ${after.size}`];
+        const [pixels, others] = [before, after].map(({ data }) => new Uint32Array(data.data.buffer));
+        let changed = 0;
+        for (let i = 0; i < pixels.length; i++) {
+          const same = pixels[i] === others[i];
+          if (!same) changed += 1;
+          // The bytes are alpha, blue, green and red. Fade what did not change.
+          pixels[i] = same ? (pixels[i] & 0xffffff) | (64 << 24) : 0xff0000ff;
+        }
+        if (changed <= limit) return null;
+        before.context.putImageData(before.data, 0, 0);
+        return [`${changed} pixels changed`, before.canvas.toDataURL("image/png").split(",")[1]];
+      }
+    JS
 
     attr_reader :failure_message
 
@@ -37,28 +60,32 @@ module Prova
         return false
       end
 
+      actual = File.join(Prova.config.artifacts_dir, File.expand_path(@path).delete_prefix(Dir.pwd))
       update = ENV["PROVA_UPDATE_SCREENSHOTS"] == "1"
       if update || !File.exist?(@path)
         FileUtils.mkdir_p(File.dirname(@path))
         File.atomic_write(@path) { |file| file.write(image) }
-        @failure_message = "Created #{@path}. Review the baseline and rerun the test."
-        return update
+        return true if update
+
+        save(actual, image)
+        @failure_message = "Created #{@path}. Review the baseline and rerun the test. A copy is in #{actual}"
+        return false
       end
 
       baseline = File.binread(@path)
       return true if image == baseline
 
-      difference, diff = compare(ChunkyPNG::Image.from_blob(baseline), ChunkyPNG::Image.from_blob(image))
+      # A description of the difference and an image that marks it, or nil if the images match.
+      page = locator.respond_to?(:page) ? locator.page : locator
+      difference, diff = page.evaluate(COMPARE_JS, arg: [[baseline, image].map { |png| [png].pack("m0") }, @max_diff_pixels])
       return true unless difference
 
       @differs = true
-      actual = File.join(Prova.config.artifacts_dir, File.expand_path(@path).delete_prefix(Dir.pwd))
-      FileUtils.mkdir_p(File.dirname(actual))
-      File.binwrite(actual, image)
+      save(actual, image)
       @failure_message = "Screenshot differs from #{@path} (#{difference}). Actual image saved to #{actual}"
       if diff
         diff_path = actual.delete_suffix(".png") + "-diff.png"
-        diff.save(diff_path)
+        save(diff_path, diff.unpack1("m0"))
         @failure_message += ". Changed pixels are red in #{diff_path}"
       end
       false
@@ -66,21 +93,9 @@ module Prova
 
     private
 
-    # Returns a description of the difference and an image that marks it, or nil if the images match.
-    def compare(baseline, image)
-      sizes = [baseline, image].map { |png| "#{png.width}x#{png.height}" }
-      return ["size changed from #{sizes.join(' to ')}"] if sizes.uniq.length > 1
-
-      changed = 0
-      pixels = baseline.pixels.zip(image.pixels).map do |before, after|
-        next ChunkyPNG::Color.fade(before, 64) if before == after
-
-        changed += 1
-        CHANGED
-      end
-      return if changed <= @max_diff_pixels
-
-      ["#{changed} pixels changed", ChunkyPNG::Image.new(baseline.width, baseline.height, pixels)]
+    def save(path, image)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.binwrite(path, image)
     end
 
     def stable_image(locator)

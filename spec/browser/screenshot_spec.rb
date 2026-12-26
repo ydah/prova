@@ -1,5 +1,6 @@
 require "rails_helper"
 require "tmpdir"
+require "chunky_png"
 
 RSpec.describe "Screenshot comparison" do
   it "creates a baseline, detects a change and updates only when requested" do
@@ -60,9 +61,24 @@ RSpec.describe "Screenshot comparison" do
       expect(matched).to be(false)
       expect(message).to include("20 pixels changed")
       diff = ChunkyPNG::Image.from_file(message[/red in (.+)/, 1])
-      expect(diff.pixels.count(Prova::Screenshot::CHANGED)).to eq(20)
+      expect(diff.pixels.count(ChunkyPNG::Color.rgb(255, 0, 0))).to eq(20)
       expect(compare(changed, max_diff_pixels: 19).first).to be(false)
       expect(compare(changed, max_diff_pixels: 20).first).to be(true)
+    end
+
+    it "keeps a copy of a new baseline with the artifacts" do
+      copy = compare("").last[/A copy is in (.+)/, 1]
+      expect(copy).to start_with(Prova.config.artifacts_dir)
+      expect(File.binread(copy)).to eq(File.binread(Dir.glob("#{File.dirname(@file)}/__screenshots__/*").first))
+    end
+
+    it "compares a whole page" do
+      compare("")
+      matches = -> { Prova::Screenshot.new("page", @file, 5_000).matches?(page) }
+      matches.call
+      expect(matches.call).to be(true)
+      compare("background: #f00")
+      expect(matches.call).to be(false)
     end
 
     it "names the characters that a name can have" do

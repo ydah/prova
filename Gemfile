@@ -4,6 +4,7 @@ source "https://rubygems.org"
 
 gemspec
 
+gem "chunky_png"
 gem "importmap-rails"
 gem "minitest", "~> 6.0"
 gem "phlex-rails"

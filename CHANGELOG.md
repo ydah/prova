@@ -19,7 +19,7 @@
 - Fix a test process that never ends in watch mode if it starts while Listen reads a directory
 - Wait for Turbo Stream subscriptions after mounting
 - Apply Turbo Streams before `render_turbo_stream` returns
-- Load Playwright, Puma and ChunkyPNG only for browser tests
+- Load Playwright and Puma only for browser tests
 - Keep the browser page after a test that uses Turbo Streams, `page.on` or `page.once`, or changes the viewport or emulated media, so that the next test starts sooner
 - Keep the browser page after a test that submits a form or visits another page, so that the next test starts sooner
 - Start another browser if the previous one exits, instead of failing every remaining test
@@ -52,6 +52,8 @@
 - Explain `have_css(".note")`, which compares a CSS property and does not find an element
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Warn when `mount` gets the path of a template as HTML, such as `mount("todos/index")`, and explain a component class without `.new`
+- Compare screenshots in the browser. A long page that differs took seconds, and Prova no longer needs ChunkyPNG
+- Save a copy of a new screenshot baseline under `tmp/prova`, to download it from CI
 - Receive server-sent events from an `ActionController::Live` action, which Rails holds back in tests until the action ends
 - Report an error in a response that the app streams, also with `ActionController::Live`
 - Report a JavaScript error on WebKit if the test before it had the same one, instead of passing

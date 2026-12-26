@@ -20,7 +20,6 @@ Gem::Specification.new do |spec|
   spec.executables = ["prova"]
 
   spec.add_dependency "actionpack", ">= 8.0"
-  spec.add_dependency "chunky_png", "~> 1.4"
   spec.add_dependency "listen", "~> 3.9"
   spec.add_dependency "playwright-ruby-client", "~> 1.65.1"
   spec.add_dependency "puma", ">= 6.0"
