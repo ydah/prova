@@ -637,7 +637,8 @@ module Prova
       raise Error, "The app answered #{response.status} for #{HARNESS_PATH}. If you set config.hosts, add #{server.host.inspect} for the test environment"
     rescue Playwright::Error => e
       raise Error, "Set config.force_ssl = false for the test environment. Prova serves the app over HTTP" if Rails.application.config.force_ssl
-      raise unless config.ws_endpoint
+      # A navigation of the test can interrupt the reset, which opens another page then.
+      raise if @resetting || !config.ws_endpoint
 
       raise Error, "#{e.message}\nIf the browser runs in another container, set PROVA_SERVER_HOST to the address of this one"
     end

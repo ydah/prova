@@ -988,6 +988,16 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "opens another page if a navigation of the test interrupts the reset" do
+    result = run_test do |page|
+      session.mount("<p>first</p>")
+      page.viewport_size = { width: 300, height: 300 }
+      allow(page).to receive(:goto).and_raise(Playwright::Error.new(message: "Navigation is interrupted by another navigation"))
+    end
+    expect(result).to have_attributes(js_errors: [], server_errors: [])
+    run_test { expect(session.mount("<p>next</p>").inner_text).to eq("next") }
+  end
+
   it "reports JavaScript errors from popups with a stack trace" do
     result = run_test do |page|
       popup = page.expect_popup { page.evaluate("void window.open('/up')") }
