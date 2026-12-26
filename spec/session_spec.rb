@@ -932,6 +932,18 @@ RSpec.describe Prova::Session do
     run_test { |page| expect(page.evaluate("window.kept")).to be(true) }
   end
 
+  it "opens another page in Chromium after many loads" do
+    stub_const("Prova::Session::LOADS_PER_CONTEXT", 3)
+    pages = []
+    7.times do |index|
+      run_test(unit: "file #{index}") do |page|
+        pages << page
+        expect(session.mount("<p>#{index}</p>").inner_text).to eq(index.to_s)
+      end
+    end
+    expect(pages.uniq.size).to eq(config.browser == :chromium ? 3 : 1)
+  end
+
   it "keeps the page when a test leaves browser settings alone" do
     run_test { |page| page.evaluate("window.kept = true") }
     run_test { |page| expect(page.evaluate("window.kept")).to be(true) }

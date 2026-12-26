@@ -65,6 +65,7 @@ module Prova
     RESET_TIMEOUT = 10
     # For a page or browser that already failed to respond.
     CLOSE_TIMEOUT = 2
+    LOADS_PER_CONTEXT = 100
     # The values of a new context. Without them, a browser follows the operating system.
     MEDIA = { colorScheme: "light", contrast: "no-preference", forcedColors: "none", reducedMotion: "no-preference" }.freeze
 
@@ -434,6 +435,7 @@ module Prova
       @futures = []
       @answering = Hash.new(0).compare_by_identity
       @resized = @media_changed = false
+      @loads = 0
       # A reset clears the cookies and storage that came with the context.
       @context_stale = config.context_options.key?(:storageState)
     end
@@ -620,6 +622,9 @@ module Prova
       MountRegistry.current = nil
       # The layout can show the user of this test.
       @personal = @context.cookies.any? || WardenSession.pending?
+      # Chromium takes longer to prepare each page for the first locator, until it starts another process.
+      @loads += 1
+      @context_stale = true if @loads >= LOADS_PER_CONTEXT && config.browser == :chromium
       response = page.goto(HARNESS_PATH)
       raise Error, "The app redirected to #{response.url} instead of showing #{HARNESS_PATH}" unless response.url.end_with?(HARNESS_PATH)
       return if response.status < 400

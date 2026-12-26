@@ -53,6 +53,7 @@
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Warn when `mount` gets the path of a template as HTML, such as `mount("todos/index")`, and explain a component class without `.new`
 - Compare screenshots in the browser. A long page that differs took seconds, and Prova no longer needs ChunkyPNG
+- Open another browser context after every 100 page loads in Chromium, which gets slower at preparing a new page. A run of 600 test files takes one to two seconds less
 - Show the test instead of a line in Prova when a JavaScript error fails it
 - Load the page again after a test that leaves a timer or an animation running, so that it does not change the component of the next test
 - Add `not_to_match_screenshot` for Minitest, and accept another expectation after `to_match_screenshot` and `to_be_accessible`
