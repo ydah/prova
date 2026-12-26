@@ -21,6 +21,14 @@ RSpec.describe Prova::CapybaraHint do
     expect(root.locator("p")).to have_css("display", "block")
   end
 
+  it "says how to keep the methods of Prova in an app that includes Capybara everywhere" do
+    expect(described_class.conflict(self)).to be_nil
+    %i[page have_text].each do |name|
+      stub_const("Capybara::Example", Module.new { define_method(name) { |*| nil } })
+      expect(described_class.conflict(dup.extend(Capybara::Example))).to include('Move require "prova/rspec" after')
+    end
+  end
+
   it "ignores other errors" do
     expect(hint { nil.find }).to be_nil
     expect(hint { raise NoMethodError, "no receiver" }).to be_nil

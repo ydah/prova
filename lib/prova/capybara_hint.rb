@@ -25,6 +25,13 @@ module Prova
       "Prova does not have #{name.sub(/\Ahas_(.+)\?/, 'have_\1')}. Use for example #{REPLACEMENTS[name]}" if REPLACEMENTS.key?(name)
     end
 
+    # RSpec calls the method of the module that the configuration includes last.
+    def self.conflict(test)
+      return unless %i[page have_text].any? { |name| test.method(name).owner.name.to_s.start_with?("Capybara::") }
+
+      'Capybara replaces methods of Prova. Move require "prova/rspec" after the lines that include Capybara::DSL or Capybara::RSpecMatchers'
+    end
+
     def self.missing_method(error)
       error.name.to_s if [DSL, Playwright::Locator, Playwright::Page].any? { |type| type === error.receiver }
     rescue ArgumentError
