@@ -12,4 +12,10 @@ RSpec.describe "Loading Prova" do
     output = IO.popen([RbConfig.ruby, "-e", script], err: %i[child out], &:read)
     expect(output).to eq("loaded on demand\n")
   end
+
+  it "gives the parent of parallel Minitest workers the classes of their errors" do
+    script = 'require "prova/minitest"; Class.new(Prova::TestCase); puts Playwright::TimeoutError, Playwright::AssertionError'
+    output = IO.popen([RbConfig.ruby, "-e", script], err: %i[child out], &:read)
+    expect(output).to eq("Playwright::TimeoutError\nPlaywright::AssertionError\n")
+  end
 end

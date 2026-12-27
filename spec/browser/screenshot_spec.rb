@@ -106,19 +106,26 @@ RSpec.describe "Screenshot comparison" do
       expect(Dir.glob("#{File.dirname(@file)}/__screenshots__/*")).to be_empty
     end
 
-    it "waits for an image that loads slowly" do
-      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>'
-      allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
-        next call.call(env) unless env["PATH_INFO"] == "/slow.svg"
+    {
+      "that loads slowly" => ["%s", "img"],
+      "with loading=lazy below the viewport" => ['<div><p style="height: 900px"></p>%s</div>', "div"],
+      "in a shadow root" => ['<div style="height: 20px"><template shadowrootmode="open">%s</template></div>', "div"]
+    }.each do |name, (html, selector)|
+      it "waits for an image #{name}" do
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>'
+        allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+          next call.call(env) unless env["PATH_INFO"] == "/slow.svg"
 
-        sleep env["QUERY_STRING"].to_f
-        [200, { "content-type" => "image/svg+xml" }, [svg]]
+          sleep 0.7
+          [200, { "content-type" => "image/svg+xml" }, [svg]]
+        end
+        image = %(<img src="/slow.svg?#{name.hash}" width="20" height="10" #{"loading=lazy" if name.include?("lazy")}>)
+        target = mount(format(html, image)).locator(selector)
+        match = -> { Prova::Screenshot.new("image", @file, 5_000).matches?(target) }
+        match.call
+        page.wait_for_timeout(1_000)
+        expect(match.call).to be(true)
       end
-      results = %w[0.4 0].map do |wait|
-        image = mount(%(<img src="/slow.svg?#{wait}" width="20" height="10">)).locator("img")
-        Prova::Screenshot.new("image", @file, 5_000).matches?(image)
-      end
-      expect(results).to eq([false, true])
     end
 
     it "reports an element that is not there" do

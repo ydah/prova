@@ -2,6 +2,7 @@
 
 require "playwright"
 require "timeout"
+require_relative "javascript_regex"
 
 module Prova
   class Session
@@ -95,6 +96,7 @@ module Prova
       @page_errors = []
       @console = []
       @lock = Mutex.new
+      @popups = 0
     end
 
     def start
@@ -162,6 +164,9 @@ module Prova
     end
 
     def begin_test(name, unit: nil, isolation: nil)
+      raise Error, "Prova runs one test at a time in a process. Run parallel tests in processes instead of threads" if @test && @thread != Thread.current
+
+      @thread = Thread.current
       @test_name = name
       @test = Object.new
       test_adapter&.then { |adapter| [adapter.enqueued_jobs, adapter.performed_jobs].each(&:clear) }
@@ -177,6 +182,7 @@ module Prova
       replace_context if @context_stale && previous == :none && @isolation != :none
       isolate(unit, previous)
       @context.tracing.start_chunk(title: name) if tracing?
+      @popups = 0
       track_changes
     end
 
@@ -264,6 +270,7 @@ module Prova
       measure(:reset) do
         (@context.pages - [@page]).each(&:close)
         clear_page
+        (@context.pages - [@page]).each(&:close)
         @context.clear_cookies
       end
       # Disconnect callbacks can issue requests before the test transaction rolls back.
@@ -293,9 +300,11 @@ module Prova
     def clear_page
       # Storage on another origin is out of reach here.
       @context_stale = true if @page && !@page.url.start_with?(@server.base_url)
-      hovered, state = within(RESET_TIMEOUT) { @page&.evaluate(<<~JS) }
-        async () => [document.documentElement.matches(":hover"), await window.__prova__?.reset()]
+      hovered, opened, state = within(RESET_TIMEOUT) { @page&.evaluate(<<~JS) }
+        async () => [document.documentElement.matches(":hover"), window.__prova__?.opened(), await window.__prova__?.reset()]
       JS
+      # A window that is still opening would run in the next test. It closes with its context.
+      @context_stale = true if opened.to_i > @popups
       if hovered && !%w[leaving leftovers].include?(state)
         # The next component would start with :hover. Waiting for the answer takes a frame.
         channel = @page.instance_variable_get(:@impl).instance_variable_get(:@channel)
@@ -421,6 +430,7 @@ module Prova
         release(dialog) if @finishing
       end)
       @context.on("page", lambda do |page|
+        @popups += 1 if @testing
         %w[websocket worker].each { |event| page.on(event, method(:watch_events)) }
         page.on("prova_handler", ->(future) { @futures << future })
         page.on("prova_unheard", method(:release))
@@ -594,6 +604,7 @@ module Prova
 
     def open_page
       page = @context.new_page
+      @popups = 0
       watch_settings(page)
       watch_settings(page, VIEWPORT_METHODS, mark: -> { mark_resized if @testing })
       watch_settings(page, %i[emulate_media], mark: -> { @media_changed = true if @testing })

@@ -17,6 +17,12 @@ module Prova
       def isolation(mode)
         self.prova_isolation = mode
       end
+
+      # The parent of parallel workers needs the classes of the errors that they send.
+      def inherited(test_case)
+        super
+        require "playwright"
+      end
     end
 
     def begin_prova_test

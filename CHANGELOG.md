@@ -14,6 +14,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Raise an error for an option that `mount` does not use, such as `mount("<p>text</p>", navigat: true)`, or for `layout` without `navigate: true`
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Mount a preview without its layout, whose scripts ran again and whose text became part of the component. Tests that relied on that layout, including screenshots, can change
+- Match `\A`, `\z`, `\Z`, `\h` and extended regexps as Ruby does. The browser read them as JavaScript, so `not_to have_text(/\AError/)` always passed. A regexp that JavaScript cannot express, such as `/[[:alpha:]]/`, raises an error
 - Run the `teardown` blocks of a Minitest test before the page is reset. Before, `teardown { expect_element(page.locator(".error")).to_have_count(0) }` always passed, and what a block mounted or stored reached the next test
 
 ### Added
@@ -34,7 +35,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 ### Screenshots
 
-- Wait for the images in the element to load before taking a screenshot
+- Wait for the images in the element to load before taking a screenshot, also with `loading="lazy"` and in open shadow roots
 - Compare screenshots in the browser. A long page that differs took seconds, and Prova no longer needs ChunkyPNG
 - Take one image instead of two if a screenshot matches its baseline
 - Accept `max_diff_pixels` and Playwright capture options such as `mask` in screenshot assertions
@@ -90,9 +91,11 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 ### Isolation between tests
 
-- Send each request of a test to the app. The browser could answer it with what an action with `expires_in` rendered in an earlier test, so a test passed although the action was broken
+- Send each request of a test to the app. The browser could answer it with what an action with `expires_in` or `stale?` rendered in an earlier test, so a test passed although the action was broken
 - Clear the storage after the components leave the page, so that what a controller saves in `disconnect` does not reach the next test
-- Load the page again after a test that fills in or focuses a field in the layout
+- Load the page again after a test that fills in or focuses a field in the layout, or scrolls it
+- Close a window that is still opening when a test ends, such as after a click on a link with `target="_blank"`. The next test got its cookies and JavaScript errors
+- Raise an error when Minitest runs browser tests in threads, which shared one page
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
 - Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test

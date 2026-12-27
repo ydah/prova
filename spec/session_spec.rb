@@ -338,21 +338,70 @@ RSpec.describe Prova::Session do
     expect(results.map { |result| result.lines.grep(/Jobs/) }).to eq([[hint], [], []])
   end
 
-  it "does not answer a request with what an action rendered in an earlier test" do
-    action = Class.new(ActionController::Base) do
-      def self.name = "CachedController"
-      define_method(:show) { expires_in(5.minutes, public: true) && render(plain: Todo.count.to_s) }
+  {
+    "expires_in" => -> { expires_in(5.minutes, public: true) },
+    "stale_while_revalidate" => -> { expires_in(0, stale_while_revalidate: 600) },
+    "last_modified" => -> { stale?(last_modified: Time.utc(2024, 1, 1), public: true) }
+  }.each do |name, cache|
+    it "does not answer a request with what an action with #{name} rendered in an earlier test" do
+      action = Class.new(ActionController::Base) do
+        def self.name = "CachedController"
+        define_method(:show) { instance_exec(&cache) && render(plain: Todo.count.to_s) }
+      end
+      allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+        env["PATH_INFO"] == "/cached" ? action.action(:show).call(env) : call.call(env)
+      end
+      counts = Array.new(2) do
+        Todo.create!(title: "x")
+        count = nil
+        run_test { |page| count = page.evaluate("fetch('/cached').then((response) => response.text())") }
+        count
+      end
+      expect(counts).to eq(%w[1 2])
     end
-    allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
-      env["PATH_INFO"] == "/cached" ? action.action(:show).call(env) : call.call(env)
+  end
+
+  {
+    "a link" => ['<a target="_blank" href="/up">x</a>', "a"],
+    "a form" => ['<form action="/up" target="_blank"><button>x</button></form>', "button"],
+    "window.open" => [%(<button onclick="window.open('/up')">x</button>), "button"]
+  }.each do |name, (html, selector)|
+    it "closes the window that #{name} opens at the end of a test" do
+      5.times do
+        run_test { session.mount(html).locator(selector).click }
+        run_test do |page|
+          page.wait_for_timeout(50)
+          expect(page.context.pages.size).to eq(1)
+        end
+      end
     end
-    counts = Array.new(2) do
-      Todo.create!(title: "x")
-      count = nil
-      run_test { |page| count = page.evaluate("fetch('/cached').then((response) => response.text())") }
-      count
+  end
+
+  it "keeps the context after a click that opens no window" do
+    run_test { |page| page.evaluate("void 0") }
+    context = session.page.context
+    run_test { session.mount('<a target="_blank" href="/up" onclick="event.preventDefault()">x</a>').locator("a").click }
+    run_test { |page| page.expect_popup { page.evaluate("void window.open('/up')") } }
+    run_test { |page| expect(page.context).to eq(context) }
+  end
+
+  it "scrolls the layout back" do
+    allow(Prova.config).to receive(:layout).and_return("search")
+    run_test do |page|
+      page.evaluate("document.body.style.minHeight = '3000px'")
+      session.mount('<div style="height: 2000px"></div><button>x</button>').locator("button").click
+      expect(page.evaluate("scrollY")).to be_positive
     end
-    expect(counts).to eq(%w[1 2])
+    run_test { |page| expect(page.evaluate("[scrollY, document.querySelector('#side').scrollTop]")).to eq([0, 0]) }
+    run_test { |page| page.evaluate("document.querySelector('#side').scrollTop = 20") }
+    run_test { |page| expect(page.evaluate("[scrollY, document.querySelector('#side').scrollTop]")).to eq([0, 0]) }
+  end
+
+  it "says that tests cannot run in threads" do
+    run_test do
+      error = Thread.new { session.begin_test("other") rescue $! }.value
+      expect(error.message).to include("processes instead of threads")
+    end
   end
 
   it "clears what a component stores when it leaves the page" do

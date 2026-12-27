@@ -31,12 +31,17 @@ module Prova
       }
     JS
 
-    # An image looks stable before it loads. A lazy one outside the viewport can stay that way.
+    # An image looks stable before it loads. Load a lazy one now, unless a screenshot of the page leaves it out.
     LOADING_JS = <<~JS
-      (el) => [el, ...(el ?? document).querySelectorAll("img")].some((img) => {
-        const { top, bottom } = img?.getBoundingClientRect() ?? {};
-        return img?.complete === false && (img.loading !== "lazy" || (top < innerHeight && bottom > 0));
-      })
+      (el, fullPage) => {
+        const within = (node) => [node, ...node.querySelectorAll("*")].flatMap((child) => [child, ...(child.shadowRoot ? within(child.shadowRoot) : [])]);
+        return within(el ?? document).filter((img) => {
+          if (img.localName !== "img" || img.complete) return false;
+          const { top, bottom } = img.getBoundingClientRect();
+          if (el || fullPage || (top < innerHeight && bottom > 0)) img.loading = "eager";
+          return img.loading !== "lazy";
+        }).length > 0;
+      }
     JS
 
     attr_reader :failure_message
@@ -119,6 +124,12 @@ module Prova
       page.evaluate(COMPARE_JS, arg: [[before, after].map { |png| [png].pack("m0") }, limit])
     end
 
+    def loading?(locator)
+      return locator.evaluate(LOADING_JS) if locator.respond_to?(:page)
+
+      locator.evaluate("(fullPage) => (#{LOADING_JS})(null, fullPage)", arg: !!@capture[:fullPage])
+    end
+
     # Returns whether the image is the baseline or stopped changing, and the last two images.
     def capture(locator, baseline)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) + @timeout
@@ -131,7 +142,7 @@ module Prova
         return [true, current] if current == baseline || (current == image && loaded)
 
         # Ask before the next image, because loading can end right after this one.
-        loaded ||= !locator.evaluate(LOADING_JS)
+        loaded ||= !loading?(locator)
         previous = image
         image = current
       end

@@ -172,7 +172,8 @@ end
 </tr>
 </tbody>
 </table>
-<p><code>have_text</code> compares the whole text of an element, and <code>have_css</code> compares a CSS property.</p>
+<p><code>have_text</code> compares the whole text of an element, and <code>have_css</code> compares a CSS property.
+The browser matches a regexp as JavaScript. Prova translates <code>\A</code>, <code>\z</code>, <code>\h</code> and extended regexps, and raises an error for what JavaScript lacks, such as <code>[[:alpha:]]</code>.</p>
 <p><code>page.emulate_media(colorScheme: &quot;dark&quot;)</code> switches to dark mode. Prova undoes this and the size of the page after the test.
 To check a file that the browser downloads, click in the block of <code>expect_download</code>.</p>
 <pre><code class="language-ruby">download = page.expect_download { root.get_by_role(&quot;link&quot;, name: &quot;Export&quot;).click }
@@ -363,9 +364,9 @@ each test, moves the mouse out of the page, and removes <code>page.on</code> and
 style sheets can survive page reuse. Use <code>isolation: :test</code> for tests that leave them.
 The browser does not cache what an action renders, even with <code>expires_in</code>, so that a test does not get the response of an earlier one.
 Popups close after each test. If a test changes the viewport,
-emulated media or the page outside <code>#prova-root</code>, also a field there, or leaves a WebSocket, an <code>EventSource</code>, a timer or an animation frame, Prova loads the page again.
+emulated media or the page outside <code>#prova-root</code>, also a field or the scroll position there, or leaves a WebSocket, an <code>EventSource</code>, a timer or an animation frame, Prova loads the page again.
 If a test changes routes, the clock or other page settings,
-changes the viewport in Firefox, holds down a key, or stores data in IndexedDB or a cache, the next
+changes the viewport in Firefox, holds down a key, stores data in IndexedDB or a cache, or ends while a popup opens, the next
 test starts in a new browser context. Set isolation to <code>none</code> to keep them.</p>
 <table>
 <thead>
@@ -483,6 +484,7 @@ expect_element(button).to_match_screenshot(&quot;save&quot;)   # Minitest
 </code></pre>
 <p>Use a unique name per test file. Prova waits until a capture
 equals the baseline or the previous capture. If the element keeps changing, the failure shows where.
+A capture waits for <code>&lt;img&gt;</code> elements to load, but not for images in CSS.
 The first run writes a PNG under <code>__screenshots__</code> beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set <code>PROVA_UPDATE_SCREENSHOTS=1</code> for a targeted

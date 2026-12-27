@@ -129,6 +129,7 @@ In these examples, `root` is the locator that `mount` returns. As in Capybara, a
 | `expect(page).to have_no_css(".note")` | `expect(root.locator(".note")).to have_count(0)` |
 
 `have_text` compares the whole text of an element, and `have_css` compares a CSS property.
+The browser matches a regexp as JavaScript. Prova translates `\A`, `\z`, `\h` and extended regexps, and raises an error for what JavaScript lacks, such as `[[:alpha:]]`.
 
 `page.emulate_media(colorScheme: "dark")` switches to dark mode. Prova undoes this and the size of the page after the test.
 To check a file that the browser downloads, click in the block of `expect_download`.
@@ -300,9 +301,9 @@ each test, moves the mouse out of the page, and removes `page.on` and `page.once
 style sheets can survive page reuse. Use `isolation: :test` for tests that leave them.
 The browser does not cache what an action renders, even with `expires_in`, so that a test does not get the response of an earlier one.
 Popups close after each test. If a test changes the viewport,
-emulated media or the page outside `#prova-root`, also a field there, or leaves a WebSocket, an `EventSource`, a timer or an animation frame, Prova loads the page again.
+emulated media or the page outside `#prova-root`, also a field or the scroll position there, or leaves a WebSocket, an `EventSource`, a timer or an animation frame, Prova loads the page again.
 If a test changes routes, the clock or other page settings,
-changes the viewport in Firefox, holds down a key, or stores data in IndexedDB or a cache, the next
+changes the viewport in Firefox, holds down a key, stores data in IndexedDB or a cache, or ends while a popup opens, the next
 test starts in a new browser context. Set isolation to `none` to keep them.
 
 | `PROVA_ISOLATION` | When the page is reset |
@@ -420,6 +421,7 @@ expect_element(button).to_match_screenshot("save")   # Minitest
 
 Use a unique name per test file. Prova waits until a capture
 equals the baseline or the previous capture. If the element keeps changing, the failure shows where.
+A capture waits for `<img>` elements to load, but not for images in CSS.
 The first run writes a PNG under `__screenshots__` beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set `PROVA_UPDATE_SCREENSHOTS=1` for a targeted

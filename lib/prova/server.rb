@@ -33,7 +33,7 @@ module Prova
         %w[HTTP_IF_NONE_MATCH HTTP_IF_MODIFIED_SINCE].each { |name| env.delete(name) } unless env["HTTP_CACHE_CONTROL"]
         status, headers, body = @app.call(env)
         # The next test must not get what this action rendered. Assets do not come from a controller and stay in the cache.
-        if env["action_controller.instance"] && headers["cache-control"].to_s.match?(/max-age=[1-9]/)
+        if env["action_controller.instance"] && cacheable?(headers["cache-control"].to_s)
           headers = headers.merge("cache-control" => "no-cache")
         end
         [status, headers, body]
@@ -43,6 +43,9 @@ module Prova
       ensure
         @mutex.synchronize { @pending -= 1 }
       end
+
+      # Without a max-age, a browser guesses one from Last-Modified.
+      def cacheable?(control) = control.match?(/max-age=[1-9]|stale-/) || !control.match?(/max-age=0|no-cache|no-store/)
 
       # Runs an action that can go on after its response started.
       def stream(response)
