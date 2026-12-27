@@ -18,6 +18,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Match `\A`, `\z`, `\Z`, `\h` and extended regexps as Ruby does. The browser read them as JavaScript, so `not_to have_text(/\AError/)` always passed. A regexp that JavaScript cannot express, such as `/[[:alpha:]]/`, raises an error
 - Keep the `i` of a regexp in `have_title`, `have_class`, `have_id`, `have_value`, `have_values` and `have_css`. `not_to have_class(/error/i)` passed with the class `Error`
 - Match `\b`, `\u{2713}` and emoji in a regexp as Ruby does. `not_to have_text(/\bエラー\b/)` always passed
+- Raise an error for a misspelled tag in `be_accessible(tags: ["wcag2a", "wcag2x"])`, which was ignored
 - Raise an error for `get_by_text(5)` and `filter(hasText: 5)`, which searched for the text `5i`, for `have_attribute("href", nil)`, which accepted any value, for `have_values("red")`, and for a block given to `mount` with HTML or to `mount_preview`, which never ran
 - Run the `teardown` blocks of a Minitest test before the page is reset. Before, `teardown { expect_element(page.locator(".error")).to_have_count(0) }` always passed, and what a block mounted or stored reached the next test
 
@@ -121,6 +122,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Load Playwright and Puma only for browser tests
 - Render the harness while the browser starts, so that the first mount is ready sooner
 - Open another browser context after every 100 page loads in Chromium, which gets slower at preparing a new page. A run of 600 test files takes one to two seconds less
+- Stop a browser that does not close within half a second after the last test. On a busy computer, Chromium sometimes took 10 seconds
 
 ### Watch mode
 

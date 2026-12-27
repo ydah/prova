@@ -1144,6 +1144,14 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "does not wait for a browser that takes long to close" do
+    run_test { |page| page.evaluate("void 0") }
+    allow(session.page.context.browser).to receive(:close) { sleep }
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    expect { session.stop }.not_to output.to_stderr
+    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 5
+  end
+
   it "reports the error of a Turbo Stream" do
     result = run_test do
       session.mount('<p id="a">x</p>')

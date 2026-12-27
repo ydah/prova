@@ -66,6 +66,7 @@ module Prova
     RESET_TIMEOUT = 10
     # For a page or browser that already failed to respond.
     CLOSE_TIMEOUT = 2
+    BROWSER_CLOSE_TIMEOUT = 0.5
     LOADS_PER_CONTEXT = 100
     # The values of a new context. Without them, a browser follows the operating system.
     MEDIA = { colorScheme: "light", contrast: "no-preference", forcedColors: "none", reducedMotion: "no-preference" }.freeze
@@ -213,7 +214,7 @@ module Prova
     end
 
     def stop(timeout: RESET_TIMEOUT)
-      steps = [-> { @context&.close }, -> { @browser&.close }, -> { @execution&.stop }, -> { @server&.stop }]
+      steps = [-> { @context&.close }, -> { close_browser(@browser) }, -> { @execution&.stop }, -> { @server&.stop }]
       steps.each do |step|
         within(timeout, &step)
       rescue StandardError => e
@@ -355,6 +356,14 @@ module Prova
       @page.emulate_media(media: "null", **MEDIA, **config.context_options.slice(*MEDIA.keys).compact) if @media_changed
       @resized = @media_changed = false
       @server.close_cable { load_harness(@page) }
+    end
+
+    # Chromium sometimes takes 10 seconds to close on a busy computer. The driver stops a browser at once
+    # if it ends while the browser closes, so do not wait for that.
+    def close_browser(browser)
+      thread = Thread.new { browser&.close }
+      thread.report_on_exception = false
+      thread.join(BROWSER_CLOSE_TIMEOUT)
     end
 
     def close_page
