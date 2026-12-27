@@ -12,7 +12,26 @@ RSpec.describe Prova::CapybaraHint do
     root = mount("<p>Hello</p>")
     expect(hint { root.find("p") }).to include("does not have find", "root.locator")
     expect(hint { click_on "Save" }).to include("does not have click_on")
+    expect(hint { select "M", from: "Size" }).to include("does not have select", "select_option")
+    expect(hint { accept_confirm { nil } }).to include("does not have accept_confirm", "dialog.accept")
+    expect(hint { expect(page).to have_no_css(".note") }).to include("does not have have_no_css", "have_count(0)")
     expect(hint { expect(page).to have_content("Hello") }).to include("does not have have_content", "contain_text")
+  end
+
+  it "names replacements that work" do
+    html = <<~HTML
+      <p class="note">Hello</p><div class="card">Hello</div><trix-editor contenteditable style="display: block; height: 20px"></trix-editor>
+      <button>Save</button><a href="#x">Edit</a><label>Name <input></label><label>Agree <input type="checkbox"></label>
+      <label>Small <input type="radio"></label><label>Size <select><option>M</option></select></label><label>Image <input type="file"></label>
+    HTML
+    absent = %w[has_no_content? has_no_text? has_no_css? has_no_selector? assert_no_text assert_no_selector]
+    # These leave the page, need a file or check a URL.
+    others = %w[visit refresh render_inline attach_file take_screenshot has_current_path? expect has_checked_field?]
+    described_class::REPLACEMENTS.except(*others).each do |name, code|
+      root = mount(absent.include?(name) ? "<p>Bye</p>" : html)
+      expect { binding.eval(code.delete_suffix(" before the action")) }.not_to raise_error, "#{name}: #{code}"
+      expect(root.count).to eq(1)
+    end
   end
 
   it "shows how to write an expectation in Minitest" do
