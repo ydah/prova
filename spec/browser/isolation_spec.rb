@@ -29,6 +29,6 @@ RSpec.describe "Browser isolation" do
 
   it "skips the debugger in a headless run" do
     skip unless Prova.config.headless
-    expect(pause).to be_nil
+    expect { pause }.to output(/isolation_spec.*HEADED=1/).to_stderr
   end
 end

@@ -7,7 +7,9 @@ module Prova
     def cookies = Cookies.new(page.context, Prova.session.server.base_url)
 
     def pause
-      page.pause unless Prova.config.headless
+      return page.pause unless Prova.config.headless
+
+      warn "[prova] pause needs a browser window. Run the test with HEADED=1", uplevel: 1
     end
 
     def mount(renderable = nil, navigate: false, layout: nil, **options, &block)
