@@ -3,6 +3,31 @@
 require "playwright"
 
 module Prova
+  # The client sends ignoreCase: false for the matchers without that option, which turns off the i of a regexp.
+  module ExpectedValues
+    private
+
+    def to_expected_text_values(items, ignore_case: nil, **options)
+      raise ArgumentError, "Expected an array of values, got #{items.inspect}" unless items.respond_to?(:each)
+
+      super
+    end
+  end
+  Playwright::LocatorAssertionsImpl.prepend(ExpectedValues)
+  Playwright::PageAssertionsImpl.prepend(ExpectedValues)
+
+  # The client searches for the text "5i" if it gets the number 5.
+  module LocatorText
+    private
+
+    def escape_for_text_selector(text, exact)
+      return super if text.is_a?(Regexp) || text.to_json.start_with?('"')
+
+      raise ArgumentError, "Expected the text to find to be a string or regexp, got #{text.inspect}"
+    end
+  end
+  Playwright::LocatorUtils.prepend(LocatorText)
+
   module Matchers
     def match_screenshot(name, timeout: Prova.config.expect_timeout, **options)
       Screenshot.new(name, caller_locations(1, 1).first.path, timeout, **options)
@@ -13,6 +38,9 @@ module Prova
     def self.assert(target, timeout, negated, name, *args, **kwargs)
       # The client takes the value of an attribute only as a keyword.
       *args, kwargs[:value] = args if name.end_with?("to_have_attribute") && args.length == 2
+      if kwargs.key?(:value) && kwargs[:value].nil?
+        raise ArgumentError, "have_attribute cannot compare with nil. To check that the attribute is missing, use not_to have_attribute(#{args.first.inspect})"
+      end
       check_target(target, name)
       if name.end_with?("to_have_css") && args.length == 1
         raise ArgumentError, "have_css compares a CSS property, such as have_css(\"color\", \"rgb(0, 0, 0)\"). " \

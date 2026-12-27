@@ -173,7 +173,7 @@ end
 </tbody>
 </table>
 <p><code>have_text</code> compares the whole text of an element, and <code>have_css</code> compares a CSS property.
-The browser matches a regexp as JavaScript. Prova translates <code>\A</code>, <code>\z</code>, <code>\h</code> and extended regexps, and raises an error for what JavaScript lacks, such as <code>[[:alpha:]]</code>.</p>
+The browser matches a regexp as JavaScript. Prova translates <code>\A</code>, <code>\z</code>, <code>\b</code>, <code>\h</code> and extended regexps, and raises an error for what JavaScript lacks, such as <code>[[:alpha:]]</code>.</p>
 <p><code>page.emulate_media(colorScheme: &quot;dark&quot;)</code> switches to dark mode. Prova undoes this and the size of the page after the test.
 To check a file that the browser downloads, click in the block of <code>expect_download</code>.</p>
 <pre><code class="language-ruby">download = page.expect_download { root.get_by_role(&quot;link&quot;, name: &quot;Export&quot;).click }
@@ -426,7 +426,7 @@ PROVA_BROWSER=firefox bundle exec rspec spec/browser
 PROVA_BROWSER=webkit bin/rails test test/browser
 </code></pre>
 <h2 id="debug">Debug failures</h2>
-<p>Uncaught JavaScript errors fail the test. With a source map, they name the source file instead of the bundle. Server exceptions propagate with
+<p>Uncaught JavaScript errors fail the test, and so do errors in Stimulus controllers and Turbo Streams. With a source map, they name the source file instead of the bundle. Server exceptions propagate with
 their Ruby backtraces, also from Action Cable. Errors in a <code>stream_from</code> block only reach the Rails log. A failed test also names the jobs that did not run, says if Action Cable refused the connection or a subscription, and shows the first errors in the browser console.
 A failed expectation in a <code>page.route</code>, <code>page.on</code> or
 <code>page.expose_function</code> handler fails the test. Prova waits up to <code>settle_timeout</code> for handlers that are still running when the test ends. Look in <code>tmp/prova</code> for <code>failure.png</code>, <code>dom.html</code> and

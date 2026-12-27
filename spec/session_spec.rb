@@ -364,6 +364,8 @@ RSpec.describe Prova::Session do
   {
     "a link" => ['<a target="_blank" href="/up">x</a>', "a"],
     "a form" => ['<form action="/up" target="_blank"><button>x</button></form>', "button"],
+    "form.submit" => [%(<form action="/up" target="_blank"></form><button onclick="document.forms[0].submit()">x</button>), "button"],
+    "a link outside the page" => [%(<button onclick="Object.assign(document.createElement('a'), { href: '/up', target: '_blank' }).click()">x</button>), "button"],
     "window.open" => [%(<button onclick="window.open('/up')">x</button>), "button"]
   }.each do |name, (html, selector)|
     it "closes the window that #{name} opens at the end of a test" do
@@ -1127,6 +1129,32 @@ RSpec.describe Prova::Session do
     expect(result.js_errors).to match([/broken connect/, /broken action/])
     expect(result.js_errors).to all(match(/\A.+\n +at .*broken_controller/))
     expect(result.js_errors.map { |error| error.lines(chomp: true).tally.values.max }).to eq([1, 1])
+  end
+
+  {
+    "window.onerror" => "window.onerror = () => {}",
+    "the error handler of Stimulus" => "Stimulus.handleError = (error) => console.warn(error.message)"
+  }.each do |name, script|
+    it "reports the errors of a controller if the app replaces #{name}" do
+      result = run_test(isolation: :test) do |page|
+        page.evaluate("() => { #{script} }")
+        session.mount('<button data-controller="broken" data-action="broken#act">x</button>').get_by_role("button").click
+      end
+      expect(result.js_errors).to match([/broken action/])
+    end
+  end
+
+  it "reports the error of a Turbo Stream" do
+    result = run_test do
+      session.mount('<p id="a">x</p>')
+      session.render_stream('<turbo-stream action="remvoe" target="a"></turbo-stream>')
+    end
+    expect(result.js_errors).to match([/remvoe.*unknown action/])
+  end
+
+  it "says that a layout without a yield shows nothing" do
+    allow(Prova::MountRegistry).to receive(:register).and_return("../../up?")
+    run_test { expect { session.mount("<p>x</p>", navigate: true) }.to raise_error(Prova::Error, /#prova-root is missing/) }
   end
 
   it "reports a harness that fails to render once" do

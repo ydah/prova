@@ -23,7 +23,11 @@ module Prova
       # A view gets the instance variables of its controller.
       assigns.each { |name, value| controller.instance_variable_set("@#{name}", value) }
       @contents = {}
-      return renderable.to_s if renderable.is_a?(String)
+      if renderable.is_a?(String)
+        raise ArgumentError, "mount does not use a block with HTML" if block
+
+        return renderable.to_s
+      end
 
       view = view_context
       html = renderable ? view.render(renderable, &block) : view.render(**options, &block)

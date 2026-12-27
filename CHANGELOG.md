@@ -8,13 +8,17 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 - Add `chunky_png` to your Gemfile if your tests use it. Prova no longer installs it
 - With rspec-rails 8, browser specs reset `Current` and the enqueued jobs for each test, as other Rails specs do
-- Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
+- Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action, also if the app has its own error handler
+- Fail the test when a Turbo Stream raises, such as for an unknown action. Turbo only logs the error
 - Fail the test when a `page.route`, `page.on`, WebSocket, worker or CDP session handler or an `expect_request` predicate raises, for example in an expectation, instead of only printing the error or waiting forever. A handler that only failed silently before, such as one that reads the body of a redirect, now fails the test
 - Fail `not_to match_screenshot` if there is no baseline yet, instead of passing
 - Raise an error for an option that `mount` does not use, such as `mount("<p>text</p>", navigat: true)`, or for `layout` without `navigate: true`
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Mount a preview without its layout, whose scripts ran again and whose text became part of the component. Tests that relied on that layout, including screenshots, can change
 - Match `\A`, `\z`, `\Z`, `\h` and extended regexps as Ruby does. The browser read them as JavaScript, so `not_to have_text(/\AError/)` always passed. A regexp that JavaScript cannot express, such as `/[[:alpha:]]/`, raises an error
+- Keep the `i` of a regexp in `have_title`, `have_class`, `have_id`, `have_value`, `have_values` and `have_css`. `not_to have_class(/error/i)` passed with the class `Error`
+- Match `\b`, `\u{2713}` and emoji in a regexp as Ruby does. `not_to have_text(/\bエラー\b/)` always passed
+- Raise an error for `get_by_text(5)` and `filter(hasText: 5)`, which searched for the text `5i`, for `have_attribute("href", nil)`, which accepted any value, for `have_values("red")`, and for a block given to `mount` with HTML or to `mount_preview`, which never ran
 - Run the `teardown` blocks of a Minitest test before the page is reset. Before, `teardown { expect_element(page.locator(".error")).to_have_count(0) }` always passed, and what a block mounted or stored reached the next test
 
 ### Added

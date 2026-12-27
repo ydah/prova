@@ -133,6 +133,7 @@ module Prova
         measure(:navigate) do
           page.goto("/__prova__/mounts/#{token}")
           settle
+          raise Error, "#{ROOT} is missing. Check that the layout yields its content" if page.locator(ROOT).count.zero?
         end
       else
         measure(:mount) do

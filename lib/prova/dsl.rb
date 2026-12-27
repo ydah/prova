@@ -24,7 +24,9 @@ module Prova
       ElementExpectation.new(target, timeout || Prova.config.expect_timeout, self)
     end
 
-    def mount_preview(name, from:, params: {}, navigate: false, layout: nil)
+    def mount_preview(name, from:, params: {}, navigate: false, layout: nil, &block)
+      raise ArgumentError, "mount_preview does not use a block" if block
+
       prova_load_browser_state
       prova_renderer.render_preview(name, from: from, params: params)
       Prova.session.mount(prova_renderer.rendered_content, navigate: navigate, layout: layout)

@@ -125,6 +125,7 @@ RSpec.describe "mount に渡せるもの" do
   end
 
   it "rejects an option that has no effect" do
+    expect { mount("<p>text</p>") { |root| expect(root).to have_text("other") } }.to raise_error(ArgumentError, /block/)
     expect { mount("<p>text</p>", navigat: true) }.to raise_error(ArgumentError, /navigat/)
     expect { mount(CounterComponent.new, locals: { start: 1 }) }.to raise_error(ArgumentError, /locals/)
   end

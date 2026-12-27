@@ -129,7 +129,7 @@ In these examples, `root` is the locator that `mount` returns. As in Capybara, a
 | `expect(page).to have_no_css(".note")` | `expect(root.locator(".note")).to have_count(0)` |
 
 `have_text` compares the whole text of an element, and `have_css` compares a CSS property.
-The browser matches a regexp as JavaScript. Prova translates `\A`, `\z`, `\h` and extended regexps, and raises an error for what JavaScript lacks, such as `[[:alpha:]]`.
+The browser matches a regexp as JavaScript. Prova translates `\A`, `\z`, `\b`, `\h` and extended regexps, and raises an error for what JavaScript lacks, such as `[[:alpha:]]`.
 
 `page.emulate_media(colorScheme: "dark")` switches to dark mode. Prova undoes this and the size of the page after the test.
 To check a file that the browser downloads, click in the block of `expect_download`.
@@ -344,7 +344,7 @@ Prova warns and returns the locator. It also warns if a Turbo Frame, style sheet
 
 ## Debug failures
 
-Uncaught JavaScript errors fail the test. With a source map, they name the source file instead of the bundle. Server exceptions propagate with
+Uncaught JavaScript errors fail the test, and so do errors in Stimulus controllers and Turbo Streams. With a source map, they name the source file instead of the bundle. Server exceptions propagate with
 their Ruby backtraces, also from Action Cable. Errors in a `stream_from` block only reach the Rails log. A failed test also names the jobs that did not run, says if Action Cable refused the connection or a subscription, and shows the first errors in the browser console.
 A failed expectation in a `page.route`, `page.on` or `page.expose_function` handler fails the test. Prova waits up to `settle_timeout` for handlers that are still running when the test ends. Look in `tmp/prova` for `failure.png`, `dom.html` and
 `console.log`, which names the file behind each line.

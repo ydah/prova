@@ -50,6 +50,9 @@ RSpec.describe Prova::CapybaraHint do
 
   it "explains have_css with a selector" do
     root = mount("<p>Hello</p>")
+    expect { expect(root.get_by_text(5)).to have_count(0) }.to raise_error(ArgumentError, /string or regexp, got 5/)
+    expect { expect(root.locator("p")).to have_attribute("id", nil) }.to raise_error(ArgumentError, /not_to have_attribute\("id"\)/)
+    expect { expect(root.locator("select")).not_to have_values("red") }.to raise_error(ArgumentError, /array.*"red"/)
     expect { expect(root).to have_css("p") }.to raise_error(ArgumentError, /compares a CSS property.*root\.locator\("p"\)/)
     expect(root.locator("p")).to have_css("display", "block")
   end
