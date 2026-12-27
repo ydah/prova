@@ -13,24 +13,24 @@ module Prova
     attr_reader :isolation, :browser, :trace
 
     def initialize
-      self.browser = ENV.fetch("PROVA_BROWSER", "chromium")
+      self.browser = env("PROVA_BROWSER") || "chromium"
       @headless = !%w[1 true].include?(ENV["HEADED"])
-      @channel = ENV["PROVA_CHANNEL"]
-      @executable_path = ENV["PROVA_EXECUTABLE_PATH"]
-      @playwright_cli = ENV.fetch("PLAYWRIGHT_CLI", "./node_modules/.bin/playwright")
-      @ws_endpoint = ENV["PROVA_WS_ENDPOINT"]
-      @server_host = ENV.fetch("PROVA_SERVER_HOST", "127.0.0.1")
+      @channel = env("PROVA_CHANNEL")
+      @executable_path = env("PROVA_EXECUTABLE_PATH")
+      @playwright_cli = env("PLAYWRIGHT_CLI") || "./node_modules/.bin/playwright"
+      @ws_endpoint = env("PROVA_WS_ENDPOINT")
+      @server_host = env("PROVA_SERVER_HOST") || "127.0.0.1"
       @viewport = { width: 1280, height: 720 }
       @layout = "application"
       @parent_controller = "ActionController::Base"
       @render_controller = "ApplicationController"
-      self.isolation = ENV.fetch("PROVA_ISOLATION", "file")
+      self.isolation = env("PROVA_ISOLATION") || "file"
       @expect_timeout = 5_000
       @action_timeout = 5_000
       @settle_timeout = 2_000
       @fail_on_js_errors = true
       @artifacts_dir = "tmp/prova"
-      self.trace = ENV.fetch("PROVA_TRACE", "off")
+      self.trace = env("PROVA_TRACE") || "off"
       @launch_args = []
       @context_options = {}
       @axe_path = "node_modules/axe-core/axe.min.js"
@@ -60,6 +60,9 @@ module Prova
     end
 
     private
+
+    # CI passes an empty string for a variable that is not set.
+    def env(name) = ENV[name].presence
 
     def validate(name, value, choices)
       key = value.to_s.to_sym

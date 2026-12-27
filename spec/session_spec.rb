@@ -326,6 +326,11 @@ RSpec.describe Prova::Session do
     expect(results.map(&:notes)).to match([[include("page.goto")], []])
   end
 
+  it "says that the component rendered nothing in a test that fails" do
+    results = ["", "<p>a</p>"].map { |html| run_test(failed: true) { session.mount(html) } }
+    expect(results.map(&:notes)).to match([[include("render? returns false")], []])
+  end
+
   it "names the jobs that did not run in a test that fails" do
     job = stub_const("NotifyJob", Class.new(ActiveJob::Base) { def perform = nil })
     results = [true, false].map { |failed| run_test(failed: failed) { job.perform_later } } << run_test(failed: true) { nil }

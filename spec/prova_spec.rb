@@ -19,6 +19,19 @@ RSpec.describe Prova do
     ENV["HEADED"] = original
   end
 
+  it "uses the defaults for empty environment variables" do
+    names = %w[PROVA_BROWSER PROVA_CHANNEL PROVA_EXECUTABLE_PATH PLAYWRIGHT_CLI PROVA_WS_ENDPOINT PROVA_SERVER_HOST PROVA_ISOLATION PROVA_TRACE]
+    original = ENV.to_h.slice(*names)
+    settings = [nil, ""].map do |value|
+      names.each { |name| ENV[name] = value }
+      config = Prova::Configuration.new
+      names.map { |name| config.public_send(name.downcase.delete_prefix("prova_")) }
+    end
+    expect(settings.uniq.size).to eq(1)
+  ensure
+    names.each { |name| ENV[name] = original[name] }
+  end
+
   it "rejects invalid browser, isolation and trace settings" do
     config = Prova::Configuration.new
     expect { config.browser = :unknown }.to raise_error(ArgumentError, /browser/)

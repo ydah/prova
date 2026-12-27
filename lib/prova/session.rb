@@ -227,6 +227,7 @@ module Prova
       if failed || result.failed?(config)
         waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
         result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
+        result.notes << "The last mount rendered nothing. A ViewComponent does so if render? returns false" if MountRegistry.current&.blank?
         result.artifacts.concat(capture_failure(result.notes))
       end
 
