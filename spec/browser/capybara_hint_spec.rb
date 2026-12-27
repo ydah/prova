@@ -15,6 +15,20 @@ RSpec.describe Prova::CapybaraHint do
     expect(hint { expect(page).to have_content("Hello") }).to include("does not have have_content", "contain_text")
   end
 
+  it "shows how to write an expectation in Minitest" do
+    element = expect_element(mount("<p>Hello</p>"))
+    expect(hint { element.have_text("Hello") }).to include("has no have_text", "expect_element(root).to_have_text")
+    minitest = Class.new { include Prova::DSL }.new
+    expect(hint { minitest.instance_eval { expect(1) } }).to include("does not have expect.", "expect_element(root)")
+  end
+
+  it "reads the message of an error that Minitest copied" do
+    copy = ->(type) { NoMethodError.new("undefined method 'within' for an instance of #{type}") }
+    expect(described_class.for(copy.call("Playwright::Locator"))).to include("does not have within")
+    expect(described_class.for(copy.call("String"))).to be_nil
+    expect(described_class.for(copy.call("Unknown"))).to be_nil
+  end
+
   it "explains have_css with a selector" do
     root = mount("<p>Hello</p>")
     expect { expect(root).to have_css("p") }.to raise_error(ArgumentError, /compares a CSS property.*root\.locator\("p"\)/)

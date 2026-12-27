@@ -16,7 +16,7 @@ module Prova
       check_target(target, name)
       if name.end_with?("to_have_css") && args.length == 1
         raise ArgumentError, "have_css compares a CSS property, such as have_css(\"color\", \"rgb(0, 0, 0)\"). " \
-                             "To find an element, use expect(root.locator(#{args.first.inspect})).to be_visible"
+                             "To find an element, check that root.locator(#{args.first.inspect}) is visible"
       end
       target._assertions(timeout, negated, nil).public_send(name, *args, **kwargs)
     end

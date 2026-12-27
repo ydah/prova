@@ -69,6 +69,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Say in a failure when the component rendered nothing, such as if `render?` returns false
 - Explain which object a matcher checks, for example after `expect(page).to have_text("Hello")`
 - Name the replacement when a test calls a method of Capybara, such as `click_on` or `have_content`
+- Show how to write an expectation when a Minitest test uses the names of RSpec, such as `expect(root)` or `expect_element(root).have_text`
 - Explain `have_css(".note")`, which compares a CSS property and does not find an element
 - Warn when `mount` gets the path of a template as HTML, such as `mount("todos/index")`, and explain a component class without `.new`
 - Say how to order the lines in `rails_helper.rb` when a browser spec fails because Capybara replaces methods such as `page`
