@@ -226,7 +226,7 @@ module Prova
       close_page if @page&.closed?
       finish_handlers
       collect_errors(result)
-      if failed || result.failed?(config)
+      if @test && (failed || result.failed?(config))
         waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
         result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
         result.notes << "The last mount rendered nothing. A ViewComponent does so if render? returns false" if MountRegistry.current&.blank?
@@ -235,7 +235,7 @@ module Prova
 
       reset_page(result)
       collect_errors(result)
-      stop_trace(result, failed: failed) if tracing?
+      stop_trace(result, failed: failed) if tracing? && @test
       if @context_stale && @isolation != :none
         measure(:isolate) { replace_context }
         collect_errors(result)

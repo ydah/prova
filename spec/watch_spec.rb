@@ -23,6 +23,12 @@ RSpec.describe Prova::Watch do
     end
   end
 
+  # Runs the files, and then what failed, and prints what each run returns.
+  def rerun(*files, times:)
+    script = "files = #{files}; #{times}.times { p files = Prova::Watch.new.send(:run_tests, files) }"
+    Open3.capture2e(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", script)
+  end
+
   it "runs the edited test alone" do
     expect(watch.targets([counter])).to eq([counter])
     expect(watch.targets([mini])).to eq([mini])
@@ -51,6 +57,59 @@ RSpec.describe Prova::Watch do
     %w[config/routes.rb lib/utils.rb Gemfile.lock].each do |file|
       expect(watch.targets([file])).to eq(:restart)
     end
+  end
+
+  it "restarts when a file changes that the app loaded at boot" do
+    path = "app/models/loaded_at_boot.rb"
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, "")
+    expect(watch.targets([path])).to contain_exactly(counter, mini, other)
+    require File.expand_path(path)
+    expect(watch.targets([path])).to eq(:restart)
+  end
+
+  it "leaves the keyboard to a debugger during a run and reads it afterwards" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([mini, other])
+    File.write(counter, 'RSpec.describe("counter") { it("asks") { puts "ready"; puts "got #{$stdin.gets.inspect}"; puts "again"; sleep 1 } }')
+    output = +""
+    PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run") do |reader, writer, _pid|
+      read = ->(text) { output << reader.readpartial(1024) until output.include?(text) }
+      read.("ready")
+      writer << "a long line\n"
+      read.("again")
+      writer << "q"
+      loop { output << reader.readpartial(1024) }
+    rescue EOFError, Errno::EIO
+      nil
+    end
+    expect(output).to include('got "a long line\n"', "0 failures")
+  end
+
+  it "runs a broken file again together with the failures of others" do
+    skip unless Process.respond_to?(:fork)
+    File.write(counter, "RSpec.describe('counter') {")
+    File.write(other, 'RSpec.describe("other") { it("fails") { raise "broken" } }')
+    output, = rerun(counter, other, times: 1)
+    expect(output).to include("1 error", [counter, other].inspect)
+  end
+
+  it "runs a failing test of a shared module again" do
+    skip unless Process.respond_to?(:fork)
+    File.write("test/shared.rb", "module Shared\n  def test_shared = flunk\nend\n")
+    File.write(mini, <<~RUBY)
+      require "active_support/testing/autorun"
+      require "rails/test_unit/line_filtering"
+      require File.expand_path("test/shared")
+      class CounterTest < Minitest::Test
+        extend Rails::LineFiltering
+        include Shared
+        def test_own = assert(true)
+      end
+    RUBY
+    output, = rerun(mini, times: 2)
+    expect(output).to match(/2 runs.*1 runs/m)
+    expect(output.scan(["#{mini}:0", "test/shared.rb:2"].inspect).size).to eq(2), output
   end
 
   it "joins file changes made during a run and keeps the key that follows" do

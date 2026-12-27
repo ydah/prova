@@ -1,6 +1,14 @@
 require "rails_helper"
 
 RSpec.describe "mount に渡せるもの" do
+  context "let(:page) がページのモデルを指すとき" do
+    let(:page) { Struct.new(:title).new("About") }
+
+    it "ブラウザのページには影響しない" do
+      expect(mount("<h1>#{page.title}</h1>")).to have_text("About")
+    end
+  end
+
   it "HTML の文字列を渡して、Stimulus コントローラーだけを試す" do
     root = mount <<~HTML
       <div data-controller="counter" data-counter-count-value="5">

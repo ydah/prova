@@ -16,7 +16,8 @@ module Prova
     end
 
     def targets(changes = [])
-      return :restart if changes.any?(RESTART)
+      # The test processes also inherit the code that the app loads when it boots.
+      return :restart if changes.any? { |path| RESTART.match?(path) || $LOADED_FEATURES.include?(File.expand_path(path)) }
 
       all = Dir.glob(TESTS)
       tests = @paths.empty? ? all : all.select { |test| "#{File.expand_path(test)}/".start_with?(*@paths.map { |path| "#{path}/" }) }
@@ -47,16 +48,10 @@ module Prova
         events << changes.flatten
       end
       listener.start
-      keyboard = Thread.new do
-        while (key = $stdin.tty? ? $stdin.getch(intr: true) : $stdin.getc)
-          events << key
-        end
-      end
-
       puts "[prova] Enter: run all, f: run failures, q: quit"
       failed = run_tests(targets)
       loop do
-        case event = next_event(events)
+        case event = with_keyboard(events) { next_event(events) }
         when "q" then return
         when "f"
           files = failed
@@ -73,11 +68,22 @@ module Prova
     rescue Interrupt
       nil
     ensure
-      keyboard&.kill
       listener&.stop
     end
 
     private
+
+    # Reads keys only between runs, because a debugger in a test needs the terminal.
+    def with_keyboard(events)
+      keyboard = Thread.new do
+        while (key = $stdin.tty? ? $stdin.getch(intr: true) : $stdin.getc)
+          events << key
+        end
+      end
+      yield
+    ensure
+      keyboard&.kill&.join
+    end
 
     # Joins file changes that arrived during a run, so that they cause one rerun.
     def next_event(events)
@@ -132,11 +138,14 @@ module Prova
       require "rspec/core"
       status = RSpec::Core::Runner.run(paths)
       failures = RSpec.configuration.reporter.failed_examples.map { |example| example.id.delete_prefix("./") }
-      status.nonzero? && failures.empty? ? paths : failures
+      status.nonzero? && (failures.empty? || RSpec.world.non_example_failure) ? paths : failures
     end
 
     def run_minitest(paths)
+      require "minitest"
       require "rails/test_unit/runner"
+      # The workers of parallel tests would run the suite again when they exit.
+      Minitest.define_singleton_method(:autorun) {}
       $LOAD_PATH.unshift(File.expand_path("test"))
       Rails::TestUnit::Runner.load_tests(paths)
       reporter = Minitest::StatisticsReporter.new
@@ -144,10 +153,19 @@ module Prova
       plugin.define_singleton_method(:minitest_plugin_init) { |_| Minitest.reporter << reporter }
       Minitest.register_plugin(plugin)
       Minitest.run
-      reporter.results.reject(&:skipped?).map do |result|
+      reporter.results.reject(&:skipped?).flat_map do |result|
         file, line = result.source_location
-        "#{file.delete_prefix("#{Dir.pwd}/")}:#{line}"
-      end
+        # A test in a shared module needs the file of its class. Line 0 loads that file without running its tests.
+        loaded = class_file(result.klass) || file
+        [("#{loaded}:0" if loaded != file), "#{file}:#{line}"].compact
+      end.map { |failure| failure.delete_prefix("#{Dir.pwd}/") }.uniq
+    end
+
+    def class_file(name)
+      Object.const_source_location(name)&.first
+    rescue NameError
+      # Such as the description of a Minitest::Spec.
+      nil
     end
   end
 end

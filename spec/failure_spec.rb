@@ -29,6 +29,52 @@ RSpec.describe "Browser failure reporting" do
     end
   end
 
+  it "keeps the files of an example with aggregate_failures" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "aggregated.rb")
+      File.write(path, <<~RUBY)
+        require "#{File.expand_path("rails_helper", __dir__)}"
+
+        RSpec.describe "aggregated", :aggregate_failures, type: :browser do
+          it "fails" do
+            root = mount("<p>a</p>")
+            page.evaluate("console.error('boom')")
+            expect(root).to have_text("b", timeout: 100)
+          end
+        end
+      RUBY
+      output, = Open3.capture2e({ "PROVA_TEST_ARTIFACTS" => dir }, RbConfig.ruby, Gem.bin_path("rspec-core", "rspec"), path)
+      expect(output).to include("1 example, 1 failure", "Console error: boom", "failure.png")
+    end
+  end
+
+  it "runs the teardown blocks of a Minitest test on its page" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "teardown_test.rb")
+      File.write(path, <<~RUBY)
+        require "test_helper"
+        require "prova/minitest"
+
+        class TeardownTest < Prova::TestCase
+          teardown do
+            cookies[:left] = "1"
+            expect_element(page.locator(".error")).to_have_count(0, timeout: 100)
+          end
+
+          2.times do |index|
+            test("shows an error \#{index}") do
+              assert_nil cookies[:left]
+              mount('<p class="error">Oops</p>')
+            end
+          end
+        end
+      RUBY
+      output, = Open3.capture2e(RbConfig.ruby, "-Itest", path)
+      expect(output).to include("2 runs, 4 assertions, 2 failures, 0 errors")
+      expect(output.scan("failure.png").size).to eq(2), output
+    end
+  end
+
   it "names the line of a Minitest test that breaks JavaScript" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "broken_test.rb")

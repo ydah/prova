@@ -26,6 +26,9 @@ module Prova
       sources, lines = @maps[path]
       _, source, source_line, source_column = lines&.at(line - 1)&.reverse_each&.find { |start,| start < column }
       "#{name(sources[source])}:#{source_line + 1}:#{source_column + 1}" if source
+    rescue ArgumentError, TypeError
+      # A source without a usable name, such as null.
+      nil
     end
 
     # The paths in a map start at the folder of the bundle, which the URL does not tell.

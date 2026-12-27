@@ -588,8 +588,9 @@ RSpec.describe Prova::Session do
     busy = Array.new(30) { Concurrent::Promises.future { sleep 0.3 } }
     results = Array.new(10) do
       run_test do |page|
-        page.on("response", ->(_) { raise "late" })
-        page.on("request", ->(_) { raise "early" })
+        # A script of the page itself can still arrive.
+        page.on("response", ->(response) { raise "late" if response.url.end_with?("/up") })
+        page.on("request", ->(request) { raise "early" if request.url.end_with?("/up") })
         page.evaluate("void setTimeout(() => fetch('/up'))")
       end
     end
@@ -598,7 +599,8 @@ RSpec.describe Prova::Session do
   end
 
   it "reports the failures of a handler that several tests share" do
-    check = ->(_) { raise "refused" }
+    # A script of the page itself can still arrive.
+    check = ->(response) { raise "refused" if response.url.end_with?("/up") }
     results = Array.new(3) do
       run_test do |page|
         page.on("response", check)

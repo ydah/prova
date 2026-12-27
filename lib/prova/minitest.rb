@@ -23,13 +23,21 @@ module Prova
       Prova.session.begin_test("#{self.class.name}##{name}", unit: self.class.name, isolation: prova_isolation)
     end
 
-    def after_teardown
+    # Teardown blocks belong to the test too. Reset the page after them, before the transaction of the fixtures ends.
+    def run_callbacks(kind, *)
+      return super unless kind == :teardown
+
+      capture_exceptions { super }
+      finish_prova_test
+    end
+
+    private
+
+    def finish_prova_test
       result = Prova.session.finish_test(failed: !passed? && !skipped?)
       result.notes.unshift(*CapybaraHint.for(failures.first&.error))
       result.lines.each { |line| puts line }
       result.raise_if_failed!(::Minitest::Assertion, method(name).source_location)
-    ensure
-      super
     end
   end
 

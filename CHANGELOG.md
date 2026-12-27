@@ -14,6 +14,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Raise an error for an option that `mount` does not use, such as `mount("<p>text</p>", navigat: true)`, or for `layout` without `navigate: true`
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Mount a preview without its layout, whose scripts ran again and whose text became part of the component. Tests that relied on that layout, including screenshots, can change
+- Run the `teardown` blocks of a Minitest test before the page is reset. Before, `teardown { expect_element(page.locator(".error")).to_have_count(0) }` always passed, and what a block mounted or stored reached the next test
 
 ### Added
 
@@ -123,9 +124,16 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Restart the watcher when `BUNDLE_PATH` or `BUNDLE_GEMFILE` is set in the environment, instead of exiting
 - Wait for the tests in watch mode if Ctrl-C arrives just after they start
 - Fix a test process that never ends in watch mode if it starts while Listen reads a directory
+- Leave the keyboard to `binding.irb` and other debuggers during a run in watch mode
+- Run parallel Minitest tests once in watch mode, without an error from each worker
+- Run a failing test of a shared module, or a file that did not load, again with `f` in watch mode
+- Restart the watcher after an edit to a class that the app loads at boot, instead of testing the old code
 
 ### Fixed
 
+- Save the screenshot, trace and other files of a failure in an RSpec example with `:aggregate_failures`
+- Mount components in a group that defines `let(:page)`
+- Ignore `node_modules` with `prova:install` if the app does not yet
 - Run the JavaScript of the app and of components if the app has a content security policy with nonces
 - Delete a cookie that the app expires while a component renders, instead of making it empty
 - Point `_url` helpers in mounted components at the test server

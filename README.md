@@ -314,7 +314,8 @@ test starts in a new browser context. Set isolation to `none` to keep them.
 
 Set `isolation: :test` on an RSpec group or call `isolation :test` in a
 Minitest class to override the default. Configure the suite before its first
-browser test.
+browser test. `prova watch` and `prova browser start` do not read `spec/rails_helper.rb`, so set `browser` and
+`launch_args` in `config/initializers/prova.rb`, inside `if Rails.env.test?`.
 
 ```ruby
 Prova.configure do |config|
@@ -475,7 +476,7 @@ Pass files or directories to run only the tests in them, such as `bin/prova watc
 
 Editing a browser test runs that file. Component templates, Ruby classes and
 Stimulus controllers select tests by filename. Unmatched changes, also to
-helpers, factories and fixtures, run both browser suites. Changes to `config/`, `lib/` or `Gemfile.lock` restart the
+helpers, factories and fixtures, run both browser suites. Changes to `config/`, `lib/`, `Gemfile.lock` or code that the app loads at boot restart the
 watcher.
 
 To reuse a local browser across ordinary test commands, run

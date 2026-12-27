@@ -62,12 +62,14 @@ module Prova
         end
       end
 
-      def ignore_artifacts
+      def ignore_files
         path = File.join(destination_root, ".gitignore")
-        return create_file(".gitignore", "/tmp/prova/\n") unless File.exist?(path)
-        return if File.read(path).match?(%r{^/?tmp(?:/prova)?/?\*?$})
+        ignored = File.exist?(path) ? File.read(path) : ""
+        lines = { "/node_modules" => %r{^(?:\*\*)?/?node_modules/?\*?$}, "/tmp/prova/" => %r{^/?tmp(?:/prova)?/?\*?$} }
+                .filter_map { |line, pattern| "#{line}\n" unless ignored.match?(pattern) }.join
+        return create_file(".gitignore", lines) unless File.exist?(path)
 
-        append_to_file ".gitignore", "\n/tmp/prova/\n"
+        append_to_file ".gitignore", "\n#{lines}" unless lines.empty?
       end
 
       def create_layout

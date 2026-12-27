@@ -4,10 +4,10 @@ module Prova
   module DSL
     def page = Prova.session.page
 
-    def cookies = Cookies.new(page.context, Prova.session.server.base_url)
+    def cookies = Cookies.new(Prova.session.page.context, Prova.session.server.base_url)
 
     def pause
-      return page.pause unless Prova.config.headless
+      return Prova.session.page.pause unless Prova.config.headless
 
       warn "[prova] pause needs a browser window. Run the test with HEADED=1", uplevel: 1
     end

@@ -50,9 +50,11 @@ RSpec.configure do |config|
 
   # Run inside rspec-rails’ transaction, before it rolls back.
   config.after(:each, type: :browser) do |example|
-    result = Prova.session.finish_test(failed: !example.exception.nil?)
-    result.notes.unshift(*Prova::CapybaraHint.for(example.exception))
-    result.notes.unshift(*Prova::CapybaraHint.conflict(self)) if example.exception
+    # With :aggregate_failures, RSpec sets the exception after this hook.
+    error = example.exception || RSpec::Support.failure_notifier.try(:failures)&.first
+    result = Prova.session.finish_test(failed: !error.nil?)
+    result.notes.unshift(*Prova::CapybaraHint.for(error))
+    result.notes.unshift(*Prova::CapybaraHint.conflict(self)) if error
     (example.metadata[:extra_failure_lines] ||= []).concat(result.lines) if result.lines.any?
     result.raise_if_failed!(Prova::JavaScriptError, example.metadata.values_at(:absolute_file_path, :line_number))
   end

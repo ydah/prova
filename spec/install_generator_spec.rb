@@ -38,9 +38,16 @@ RSpec.describe "prova:install" do
     generate("--layout")
     expect(sample.read).to eq("edited")
     expect(helper.read.lines.map(&:strip)).to eq(['require "rspec/rails"', 'require "prova/rspec"'])
-    expect(@root.join(".gitignore").read.scan("tmp/prova").length).to eq(1)
+    expect(@root.join(".gitignore").read).to eq("/node_modules\n/tmp/prova/\n")
     expect(@root.join("app/views/layouts/prova.html.erb").read).to include("stylesheet_link_tag", "javascript_importmap_tags", "yield")
     expect(@root.join("config/initializers/prova.rb").read).to include("Rails.env.test?", 'config.layout = "prova"')
+  end
+
+  it "ignores only what the app does not ignore yet" do
+    ignore = @root.join(".gitignore")
+    ignore.write("/tmp/*\n")
+    2.times { generate }
+    expect(ignore.read).to eq("/tmp/*\n\n/node_modules\n")
   end
 
   it "copies the asset tags of the application layout, because Turbo compares them" do
