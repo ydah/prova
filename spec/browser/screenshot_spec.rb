@@ -106,6 +106,21 @@ RSpec.describe "Screenshot comparison" do
       expect(Dir.glob("#{File.dirname(@file)}/__screenshots__/*")).to be_empty
     end
 
+    it "waits for an image that loads slowly" do
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>'
+      allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+        next call.call(env) unless env["PATH_INFO"] == "/slow.svg"
+
+        sleep env["QUERY_STRING"].to_f
+        [200, { "content-type" => "image/svg+xml" }, [svg]]
+      end
+      results = %w[0.4 0].map do |wait|
+        image = mount(%(<img src="/slow.svg?#{wait}" width="20" height="10">)).locator("img")
+        Prova::Screenshot.new("image", @file, 5_000).matches?(image)
+      end
+      expect(results).to eq([false, true])
+    end
+
     it "reports an element that is not there" do
       mount("<p>Hi</p>")
       expect { Prova::Screenshot.new("box", @file, 200).matches?(page.locator("#box")) }.to raise_error(Playwright::TimeoutError, /#box/)

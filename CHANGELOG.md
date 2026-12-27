@@ -33,6 +33,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 ### Screenshots
 
+- Wait for the images in the element to load before taking a screenshot
 - Compare screenshots in the browser. A long page that differs took seconds, and Prova no longer needs ChunkyPNG
 - Take one image instead of two if a screenshot matches its baseline
 - Accept `max_diff_pixels` and Playwright capture options such as `mask` in screenshot assertions

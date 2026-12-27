@@ -31,6 +31,14 @@ module Prova
       }
     JS
 
+    # An image looks stable before it loads. A lazy one outside the viewport can stay that way.
+    LOADING_JS = <<~JS
+      (el) => [el, ...(el ?? document).querySelectorAll("img")].some((img) => {
+        const { top, bottom } = img?.getBoundingClientRect() ?? {};
+        return img?.complete === false && (img.loading !== "lazy" || (top < innerHeight && bottom > 0));
+      })
+    JS
+
     attr_reader :failure_message
 
     # Other options, such as mask and style, go to Playwright's screenshot method.
@@ -114,21 +122,23 @@ module Prova
     # Returns whether the image is the baseline or stopped changing, and the last two images.
     def capture(locator, baseline)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) + @timeout
-      image = previous = nil
+      image = previous = loaded = nil
       loop do
         remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)
-        return [false, image, previous] if remaining <= 0
+        return [image && image == previous, image, previous] if remaining <= 0
 
         current = locator.screenshot(**@capture, timeout: remaining)
-        return [true, current] if [baseline, image].include?(current)
+        return [true, current] if current == baseline || (current == image && loaded)
 
+        # Ask before the next image, because loading can end right after this one.
+        loaded ||= !locator.evaluate(LOADING_JS)
         previous = image
         image = current
       end
     rescue Playwright::TimeoutError
       raise unless image
 
-      [false, image, previous]
+      [image == previous, image, previous]
     end
   end
 end
