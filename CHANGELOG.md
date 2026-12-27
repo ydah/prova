@@ -11,7 +11,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Fail the test when a Stimulus controller raises in `connect`, `disconnect` or an action
 - Fail the test when a `page.route`, `page.on`, WebSocket, worker or CDP session handler or an `expect_request` predicate raises, for example in an expectation, instead of only printing the error or waiting forever. A handler that only failed silently before, such as one that reads the body of a redirect, now fails the test
 - Fail `not_to match_screenshot` if there is no baseline yet, instead of passing
-- Raise an error for an option that `mount` does not use, such as `mount("<p>text</p>", navigat: true)`
+- Raise an error for an option that `mount` does not use, such as `mount("<p>text</p>", navigat: true)`, or for `layout` without `navigate: true`
 - Fail a test that calls `within` with a block. RSpec ignored the block, and the test passed without the expectations in it
 - Mount a preview without its layout, whose scripts ran again and whose text became part of the component. Tests that relied on that layout, including screenshots, can change
 
@@ -88,6 +88,9 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 ### Isolation between tests
 
+- Send each request of a test to the app. The browser could answer it with what an action with `expires_in` rendered in an earlier test, so a test passed although the action was broken
+- Clear the storage after the components leave the page, so that what a controller saves in `disconnect` does not reach the next test
+- Load the page again after a test that fills in or focuses a field in the layout
 - Stop viewport, route, clock, media and other page settings from reaching the next test
 - Clear storage after a test that closes its page or leaves the application
 - Release held keys and mouse buttons, and clear IndexedDB, caches, service workers and WebSockets after each test
@@ -122,6 +125,8 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 ### Fixed
 
+- Run the JavaScript of the app and of components if the app has a content security policy with nonces
+- Delete a cookie that the app expires while a component renders, instead of making it empty
 - Point `_url` helpers in mounted components at the test server
 - Keep `<tr>`, `<td>` and other table tags of a component that is only a part of a table
 - Attach declarative shadow roots (`<template shadowrootmode>`) when a component mounts, instead of showing nothing

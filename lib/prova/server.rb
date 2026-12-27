@@ -20,7 +20,12 @@ module Prova
         env["prova.tracker"] = self
         # The browser can hold a response from an earlier test. It adds Cache-Control if the page asks for a 304 itself.
         %w[HTTP_IF_NONE_MATCH HTTP_IF_MODIFIED_SINCE].each { |name| env.delete(name) } unless env["HTTP_CACHE_CONTROL"]
-        @app.call(env)
+        status, headers, body = @app.call(env)
+        # The next test must not get what this action rendered. Assets do not come from a controller and stay in the cache.
+        if env["action_controller.instance"] && headers["cache-control"].to_s.match?(/max-age=[1-9]/)
+          headers = headers.merge("cache-control" => "no-cache")
+        end
+        [status, headers, body]
       rescue StandardError, ScriptError => e
         record(e)
         raise

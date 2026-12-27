@@ -43,6 +43,7 @@ module Prova
       Rails.application.reload_routes_unless_loaded
       jar = cookies
       env = prova_renderer.request.env
+      env.merge!(Middleware::NONCE)
       ["warden", "HTTP_COOKIE", "action_dispatch.cookies"].each { |key| env.delete(key) }
       env.default_proc = proc do |hash, key|
         case key

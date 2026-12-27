@@ -123,6 +123,8 @@ module Prova
     end
 
     def mount(html, navigate: false, layout: nil, contents: {})
+      raise ArgumentError, "mount uses layout only with navigate: true" unless layout.nil? || navigate
+
       @mounted_early = true unless @testing
       if navigate
         token = MountRegistry.register(html, layout: layout.nil? ? config.layout : layout, contents: contents)

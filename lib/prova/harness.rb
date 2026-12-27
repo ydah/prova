@@ -22,6 +22,8 @@ module Prova
 
   class Middleware
     PREFIX = "/__prova__"
+    # Scripts of a component run only if they have the nonce of the page, which stays the same for many components.
+    NONCE = { "action_dispatch.content_security_policy_nonce" => SecureRandom.base64(16).freeze }.freeze
 
     def initialize(app)
       @app = app
@@ -31,6 +33,7 @@ module Prova
       path = env["PATH_INFO"].to_s
       return @app.call(env) unless path.start_with?("#{PREFIX}/")
 
+      env.merge!(NONCE)
       case path.delete_prefix(PREFIX)
       when "/harness" then Prova.harness_controller.action(:show).call(env)
       when %r{\A/mounts/(\h+)\z}

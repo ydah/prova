@@ -338,6 +338,61 @@ RSpec.describe Prova::Session do
     expect(results.map { |result| result.lines.grep(/Jobs/) }).to eq([[hint], [], []])
   end
 
+  it "does not answer a request with what an action rendered in an earlier test" do
+    action = Class.new(ActionController::Base) do
+      def self.name = "CachedController"
+      define_method(:show) { expires_in(5.minutes, public: true) && render(plain: Todo.count.to_s) }
+    end
+    allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+      env["PATH_INFO"] == "/cached" ? action.action(:show).call(env) : call.call(env)
+    end
+    counts = Array.new(2) do
+      Todo.create!(title: "x")
+      count = nil
+      run_test { |page| count = page.evaluate("fetch('/cached').then((response) => response.text())") }
+      count
+    end
+    expect(counts).to eq(%w[1 2])
+  end
+
+  it "clears what a component stores when it leaves the page" do
+    leave = <<~HTML
+      <p>x</p><script>new MutationObserver(() => sessionStorage.setItem("draft", "x")).observe(document.querySelector("#prova-root"), { childList: true })</script>
+    HTML
+    run_test { session.mount(leave) }
+    run_test { |page| expect(page.evaluate("sessionStorage.getItem('draft')")).to be_nil }
+  end
+
+  it "restores the value and the focus of a field in the layout" do
+    allow(Prova.config).to receive(:layout).and_return("search")
+    state = "[document.querySelector('#search').value, document.activeElement.id]"
+    [->(page) { page.locator("#search").fill("abc") }, ->(page) { page.locator("#search").focus }].each do |change|
+      run_test { |page| change.call(page) }
+      run_test { |page| expect(page.evaluate(state)).to eq(["", ""]) }
+    end
+  end
+
+  it "runs the scripts of a component under the content security policy of the app" do
+    policy = ActionDispatch::ContentSecurityPolicy.new { |rules| rules.script_src(:self) }
+    settings = { "action_dispatch.content_security_policy" => policy, "action_dispatch.content_security_policy_nonce_directives" => %w[script-src],
+                 "action_dispatch.content_security_policy_nonce_generator" => ->(request) { request.session.id.to_s } }
+    allow(Rails.application).to receive(:env_config).and_return(Rails.application.env_config.merge(settings))
+    allow(Prova).to receive(:session).and_return(session)
+    extend(Prova::DSL)
+    [false, true].each do |navigate|
+      result = run_test do
+        root = mount(inline: "<p>no</p><%= javascript_tag \"document.querySelector('p').textContent = 'yes'\", nonce: true %>", navigate: navigate)
+        expect(root.locator("p").inner_text).to eq("yes")
+        expect(session.page.evaluate("typeof window.Stimulus")).to eq("object")
+      end
+      expect(result.js_errors).to be_empty
+    end
+  end
+
+  it "rejects a layout that it does not use" do
+    run_test { expect { session.mount("<p>x</p>", layout: "other") }.to raise_error(ArgumentError, /navigate: true/) }
+  end
+
   it "receives server-sent events and closes them after each test" do
     open = Concurrent::AtomicFixnum.new
     live = Class.new(ActionController::Base) do

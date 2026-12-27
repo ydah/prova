@@ -28,6 +28,8 @@ module Prova
     def store(header)
       Array(header).flat_map(&:lines).each do |line|
         name, value = line[/\A[^;]+/].strip.split("=", 2)
+        next delete(name) if line.match?(/;\s*(?:max-age=0|expires=Thu, 01 Jan 1970)/i)
+
         replace(name: name, value: value, httpOnly: line.match?(/;\s*httponly/i))
       end
     end
