@@ -380,6 +380,24 @@ A failure lists each rule with its impact and the matching elements. Use
 only some problems. The check raises an error for a hidden element, so open a dialog or menu first.
 Set `config.axe_path` if axe-core is not in `node_modules`.
 
+## Check the structure of a component
+
+Compare the roles, names and texts of the elements, as a screen reader gets them. Unlike a screenshot,
+the snapshot does not depend on the browser, the OS or the fonts.
+
+```ruby
+expect(root).to match_aria_snapshot(<<~YAML)                   # RSpec
+  - heading "Todos" [level=2]
+  - list:
+    - listitem: Milk
+    - listitem: /\\d+ eggs/
+YAML
+expect_element(root).to_match_aria_snapshot('- button "Save"') # Minitest
+```
+
+`puts root.aria_snapshot` prints the current structure to start from. The elements must be in this order, but the
+component can have others too. See [the syntax](https://playwright.dev/docs/aria-snapshots) for more.
+
 ## Compare screenshots
 
 ```ruby

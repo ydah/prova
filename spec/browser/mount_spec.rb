@@ -171,6 +171,20 @@ RSpec.describe "mount に渡せるもの" do
     expect(page.url).to include("/__prova__/mounts/")
   end
 
+  it "部品の構造を match_aria_snapshot で確かめる" do
+    root = mount("<h2>Todos</h2><ul><li>Milk</li><li>Tea</li><li>12 eggs</li></ul><button>Save</button>")
+
+    expect(root).to match_aria_snapshot(<<~YAML)
+      - heading "Todos" [level=2]
+      - list:
+        - listitem: Milk
+        - listitem: /\\d+ eggs/
+    YAML
+    expect(root).not_to match_aria_snapshot("- list:\n  - listitem: 12 eggs\n  - listitem: Milk")
+    expect(root.aria_snapshot).to include('- button "Save"')
+    expect_element(root).to_match_aria_snapshot('- button "Save"')
+  end
+
   it "ページを移動したあとのテストでも、ハーネスページに戻って動く" do
     page.goto("/up")
 

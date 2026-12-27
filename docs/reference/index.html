@@ -30,6 +30,7 @@
       <a href="#isolation">Isolation and settings</a>
       <a href="#debug">Debugging</a>
       <a href="#accessibility">Accessibility</a>
+      <a href="#structure">Structure</a>
       <a href="#screenshots">Screenshots</a>
       <a href="#ci">Running on CI</a>
       <a href="#watch">Watch mode</a>
@@ -444,6 +445,19 @@ expect(root).to be_accessible(except: [&quot;color-contrast&quot;], tags: [&quot
 <code>except</code> to skip rules and <code>tags</code> to select rule sets. Automated rules find
 only some problems. The check raises an error for a hidden element, so open a dialog or menu first.
 Set <code>config.axe_path</code> if axe-core is not in <code>node_modules</code>.</p>
+<h2 id="structure">Check the structure of a component</h2>
+<p>Compare the roles, names and texts of the elements, as a screen reader gets them. Unlike a screenshot,
+the snapshot does not depend on the browser, the OS or the fonts.</p>
+<pre><code class="language-ruby">expect(root).to match_aria_snapshot(&lt;&lt;~YAML)                   # RSpec
+  - heading &quot;Todos&quot; [level=2]
+  - list:
+    - listitem: Milk
+    - listitem: /\\d+ eggs/
+YAML
+expect_element(root).to_match_aria_snapshot(&#x27;- button &quot;Save&quot;&#x27;) # Minitest
+</code></pre>
+<p><code>puts root.aria_snapshot</code> prints the current structure to start from. The elements must be in this order, but the
+component can have others too. See <a href="https://playwright.dev/docs/aria-snapshots">the syntax</a> for more.</p>
 <h2 id="screenshots">Compare screenshots</h2>
 <pre><code class="language-ruby">expect(button).to match_screenshot(&quot;save&quot;)            # RSpec
 expect_element(button).to_match_screenshot(&quot;save&quot;)   # Minitest
