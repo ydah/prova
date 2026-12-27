@@ -1166,6 +1166,20 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "keeps warnings on when the first requests read their sessions at once" do
+    verbose = $VERBOSE
+    run_test { nil }
+    serializer = ActiveSupport::Messages::SerializerWithFallback::SERIALIZERS[:message_pack]
+    forget = -> { serializer.remove_instance_variable(:@available) if serializer.instance_variable_defined?(:@available) }
+    forget.call
+    allow(serializer).to receive(:require) { sleep(0.05) && raise(LoadError) }
+    Array.new(2) { |index| Thread.new { sleep(index * 0.02) && serializer.dumped?("x") } }.each(&:join)
+    expect($VERBOSE).to eq(verbose)
+  ensure
+    $VERBOSE = verbose
+    forget.call
+  end
+
   it "warns once about a component mounted outside of a test" do
     session.start.mount("<p>early</p>")
     expect { run_test { session.mount("<p>in time</p>") } }.to output(/\A\[prova\] .*before\(:all\).*\n\z/).to_stderr

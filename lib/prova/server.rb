@@ -3,9 +3,20 @@
 require "puma"
 require "puma/server"
 require "puma/log_writer"
+require "active_support/messages/serializer_with_fallback"
 
 module Prova
   class Server
+    # Reading the first session turns warnings off for a moment. Two requests at once leave them off until the process ends.
+    # Rails 8.2 no longer does so.
+    if ActiveSupport.gem_version < Gem::Version.new("8.2.a")
+      ActiveSupport::Messages::SerializerWithFallback::SERIALIZERS[:message_pack].prepend(Module.new do
+        mutex = Mutex.new
+        define_method(:available?) { mutex.synchronize { super() } }
+        private :available?
+      end)
+    end
+
     class Tracker
       def initialize(app)
         @app = app

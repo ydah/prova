@@ -133,6 +133,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 - Save the screenshot, trace and other files of a failure in an RSpec example with `:aggregate_failures`
 - Mount components in a group that defines `let(:page)`
+- Keep showing warnings after two requests read their first session at once. Rails 8.1 and earlier could turn them off until the process ended
 - Ignore `node_modules` with `prova:install` if the app does not yet
 - Run the JavaScript of the app and of components if the app has a content security policy with nonces
 - Delete a cookie that the app expires while a component renders, instead of making it empty
