@@ -21,7 +21,13 @@ RSpec.describe "Screenshot comparison" do
       expect(File.binread(path)).to eq(baseline)
       ENV["PROVA_UPDATE_SCREENSHOTS"] = "1"
       check.call
-      expect(File.binread(path)).not_to eq(baseline)
+      updated = File.binread(path)
+      expect(updated).not_to eq(baseline)
+
+      mount "<button>Save</button>"
+      ENV["PROVA_UPDATE_SCREENSHOTS"] = "true"
+      check.call
+      expect(File.binread(path)).not_to eq(updated)
     end
   ensure
     ENV["PROVA_UPDATE_SCREENSHOTS"] = original

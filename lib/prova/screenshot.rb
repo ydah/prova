@@ -55,7 +55,7 @@ module Prova
 
     def matches?(locator)
       FileUtils.rm_f([artifact, diff_artifact])
-      update = ENV["PROVA_UPDATE_SCREENSHOTS"] == "1"
+      update = %w[1 true].include?(ENV["PROVA_UPDATE_SCREENSHOTS"])
       baseline = File.binread(@path) if !update && File.exist?(@path)
       stable, image, previous = capture(locator, baseline)
       unless stable

@@ -14,7 +14,7 @@ module Prova
 
     def initialize
       self.browser = ENV.fetch("PROVA_BROWSER", "chromium")
-      @headless = ENV["HEADED"] != "1"
+      @headless = !%w[1 true].include?(ENV["HEADED"])
       @channel = ENV["PROVA_CHANNEL"]
       @executable_path = ENV["PROVA_EXECUTABLE_PATH"]
       @playwright_cli = ENV.fetch("PLAYWRIGHT_CLI", "./node_modules/.bin/playwright")

@@ -64,6 +64,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Warn when Turbo drops the response to a form because `config.layout` has other `data-turbo-track` tags
 - Warn about a component mounted outside of a test, such as in `before(:all)`
 - Warn when `pause` does nothing because `HEADED=1` is missing
+- Accept `HEADED=true` and `PROVA_UPDATE_SCREENSHOTS=true`, which Prova ignored
 - Explain which object a matcher checks, for example after `expect(page).to have_text("Hello")`
 - Name the replacement when a test calls a method of Capybara, such as `click_on` or `have_content`
 - Explain `have_css(".note")`, which compares a CSS property and does not find an element
