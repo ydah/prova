@@ -147,6 +147,18 @@ end
 <td><code>page.once(&quot;dialog&quot;, -&gt;(dialog) { dialog.accept })</code> before the action</td>
 </tr>
 <tr>
+<td><code>find(&quot;.card&quot;).drag_to(find(&quot;.done&quot;))</code></td>
+<td><code>root.locator(&quot;.card&quot;).drag_to(root.locator(&quot;.done&quot;))</code></td>
+</tr>
+<tr>
+<td><code>find(&quot;input&quot;).send_keys(:enter)</code></td>
+<td><code>root.locator(&quot;input&quot;).press(&quot;Enter&quot;)</code></td>
+</tr>
+<tr>
+<td><code>page.current_window.resize_to(375, 667)</code></td>
+<td><code>page.set_viewport_size(width: 375, height: 667)</code></td>
+</tr>
+<tr>
 <td><code>expect(page).to have_text(&quot;Hello&quot;)</code></td>
 <td><code>expect(root).to contain_text(&quot;Hello&quot;)</code></td>
 </tr>
@@ -161,6 +173,11 @@ end
 </tbody>
 </table>
 <p><code>have_text</code> compares the whole text of an element, and <code>have_css</code> compares a CSS property.</p>
+<p><code>page.emulate_media(colorScheme: &quot;dark&quot;)</code> switches to dark mode. Prova undoes this and the size of the page after the test.
+To check a file that the browser downloads, click in the block of <code>expect_download</code>.</p>
+<pre><code class="language-ruby">download = page.expect_download { root.get_by_role(&quot;link&quot;, name: &quot;Export&quot;).click }
+expect(File.read(download.path)).to include(&quot;Milk&quot;)
+</code></pre>
 <h2 id="mount">Mount components and HTML</h2>
 <p><code>mount</code> accepts ViewComponent and Phlex objects, partials, inline ERB and
 trusted HTML. It replaces the contents of <code>#prova-root</code>. Scripts in the HTML

@@ -121,11 +121,22 @@ In these examples, `root` is the locator that `mount` returns. As in Capybara, a
 | `find(".note")` | `root.locator(".note")` |
 | `within(".card") { click_on "Delete" }` | `root.locator(".card").get_by_role("button", name: "Delete").click` |
 | `accept_confirm { ... }` | `page.once("dialog", ->(dialog) { dialog.accept })` before the action |
+| `find(".card").drag_to(find(".done"))` | `root.locator(".card").drag_to(root.locator(".done"))` |
+| `find("input").send_keys(:enter)` | `root.locator("input").press("Enter")` |
+| `page.current_window.resize_to(375, 667)` | `page.set_viewport_size(width: 375, height: 667)` |
 | `expect(page).to have_text("Hello")` | `expect(root).to contain_text("Hello")` |
 | `expect(page).to have_css(".note")` | `expect(root.locator(".note")).to be_visible` |
 | `expect(page).to have_no_css(".note")` | `expect(root.locator(".note")).to have_count(0)` |
 
 `have_text` compares the whole text of an element, and `have_css` compares a CSS property.
+
+`page.emulate_media(colorScheme: "dark")` switches to dark mode. Prova undoes this and the size of the page after the test.
+To check a file that the browser downloads, click in the block of `expect_download`.
+
+```ruby
+download = page.expect_download { root.get_by_role("link", name: "Export").click }
+expect(File.read(download.path)).to include("Milk")
+```
 
 ## Mount components and HTML
 
