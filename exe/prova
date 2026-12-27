@@ -7,23 +7,26 @@ require File.expand_path("config/environment") if File.file?("config/environment
 
 server = Prova::BrowserServer.new(Prova.config)
 case ARGV
-when %w[browser start]
+in ["browser", "start"]
   puts server.start
-when %w[browser stop]
+in ["browser", "stop"]
   server.stop
-when ["watch"]
+in ["watch", *paths]
   require "prova/watch"
   abort "Run prova watch from a Rails application" unless Rails.application
 
+  watch = Prova::Watch.new(paths)
+  abort "No browser tests in #{paths.join(" ")}" if paths.any? && watch.targets.empty?
+
   begin
     server.start unless Prova.config.ws_endpoint
-    result = Prova::Watch.new.run
+    result = watch.run
   ensure
     server.stop if server.started_endpoint && server.endpoint == server.started_endpoint
   end
   if result == :restart
-    Bundler.with_original_env { exec "bundle", "exec", "prova", "watch" }
+    Bundler.with_original_env { exec "bundle", "exec", "prova", "watch", *paths }
   end
 else
-  abort "Usage: prova browser start | browser stop | watch"
+  abort "Usage: prova browser start | browser stop | watch [FILE OR DIRECTORY]..."
 end

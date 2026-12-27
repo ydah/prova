@@ -519,6 +519,7 @@ step after the tests to keep the screenshots of failed tests.</p>
 <code>fork</code>. It preloads Rails in the test environment and runs each suite in a
 child process. Press Enter to run everything, <code>f</code> to retry failures from the
 last run, or <code>q</code> to quit.</p>
+<p>Pass files or directories to run only the tests in them, such as <code>bin/prova watch spec/browser/todos</code>.</p>
 <p>Editing a browser test runs that file. Component templates, Ruby classes and
 Stimulus controllers select tests by filename. Unmatched changes, also to
 helpers, factories and fixtures, run both browser suites. Changes to <code>config/</code>, <code>lib/</code> or <code>Gemfile.lock</code> restart the

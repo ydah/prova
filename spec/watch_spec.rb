@@ -39,6 +39,14 @@ RSpec.describe Prova::Watch do
     expect(watch.targets([counter, "app/views/shared/_row.html.erb"])).to contain_exactly(counter, mini, other)
   end
 
+  it "runs only the tests in the given files and directories" do
+    watch = described_class.new(["spec/browser/widgets/", File.expand_path(mini)])
+    expect(watch.targets).to contain_exactly(counter, mini)
+    expect(watch.targets(["app/views/shared/_row.html.erb"])).to contain_exactly(counter, mini)
+    expect(watch.targets([other])).to eq([])
+    expect(described_class.new(["spec/browser/wid"]).targets).to eq([])
+  end
+
   it "restarts when the preloaded application changes" do
     %w[config/routes.rb lib/utils.rb Gemfile.lock].each do |file|
       expect(watch.targets([file])).to eq(:restart)

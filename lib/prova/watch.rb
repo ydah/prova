@@ -11,14 +11,20 @@ module Prova
     # Helpers, factories and fixtures affect browser tests. Other tests do not.
     SHARED = %r{(?:spec|test)/(?!.*_(?:spec|test)\.rb\z).*\.(?:rb|ya?ml)\z}
 
+    def initialize(paths = [])
+      @paths = paths.map { |path| File.expand_path(path) }
+    end
+
     def targets(changes = [])
       return :restart if changes.any?(RESTART)
 
-      tests = Dir.glob(TESTS)
+      all = Dir.glob(TESTS)
+      tests = @paths.empty? ? all : all.select { |test| "#{File.expand_path(test)}/".start_with?(*@paths.map { |path| "#{path}/" }) }
       return tests if changes.empty?
 
       changes.flat_map do |path|
         next path if tests.include?(path)
+        next [] if all.include?(path)
         return tests unless path.start_with?("app/components/", "app/javascript/")
 
         stem = File.basename(path).split(".").first.sub(/_controller\z/, "_component")
@@ -60,6 +66,7 @@ module Prova
         else next
         end
         return :restart if files == :restart
+        next if files.empty?
 
         failed = run_tests(files)
       end

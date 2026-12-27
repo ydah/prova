@@ -470,6 +470,8 @@ Run `bin/prova watch` in your application directory on a system with
 child process. Press Enter to run everything, `f` to retry failures from the
 last run, or `q` to quit.
 
+Pass files or directories to run only the tests in them, such as `bin/prova watch spec/browser/todos`.
+
 Editing a browser test runs that file. Component templates, Ruby classes and
 Stimulus controllers select tests by filename. Unmatched changes, also to
 helpers, factories and fixtures, run both browser suites. Changes to `config/`, `lib/` or `Gemfile.lock` restart the
