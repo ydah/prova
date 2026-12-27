@@ -404,7 +404,8 @@ module Prova
       @context.on("console", lambda do |message|
         next if message.text.empty?
 
-        record(@console, "[#{message.type}] #{message.text}#{origin(message)}")
+        # Stimulus logs errors with a format, which a browser puts before the values.
+        record(@console, "[#{message.type}] #{message.text.sub(/\A%s(?:\s+%o)* /, "")}#{origin(message)}")
         # Firefox does not describe the error.
         text = message.text.lines.first.chomp.delete_suffix(" JSHandle@object")
         next if !text.match?(APP_WARNINGS) || (@warned ||= []).include?(text)

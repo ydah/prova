@@ -1229,6 +1229,12 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "shows the message of an error that Stimulus logs" do
+    config.artifacts_dir = @browser_dir
+    result = run_test(failed: true) { |page| page.evaluate("console.error('%s\\n\\n%o\\n\\n%o', 'Error connecting controller', 1, 2)") }
+    expect(result.lines.grep(/Console error/)).to match([/Console error: Error connecting controller\b/])
+  end
+
   it "saves where each line of the console comes from" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir
