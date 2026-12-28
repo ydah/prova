@@ -1095,7 +1095,11 @@ RSpec.describe Prova::Session do
 
   it "does not start its own browser if it cannot reach the configured one" do
     config.ws_endpoint = "ws://127.0.0.1:#{TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }}"
+    rendered = false
+    allow(Rails.application).to receive(:call).and_wrap_original { |call, env| sleep(1) && call.call(env).tap { rendered = true } }
     expect { session.begin_test("test") }.to raise_error(StandardError)
+    # Rendering the harness later would use up the sign-in of the next test.
+    expect(rendered).to be(true)
     # Nothing keeps running, and the end of the test has nothing to report.
     expect(session.server).to be_nil
     expect(session.finish_test(failed: true).lines).to be_empty
@@ -1264,6 +1268,21 @@ RSpec.describe Prova::Session do
         expect(result).to have_attributes(js_errors: [], server_errors: [])
       end
     end
+  end
+
+  it "knows that Turbo is about to load another page" do
+    # Keep this page until it has answered.
+    allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+      sleep 0.3 if env["PATH_INFO"] == "/up" && !env["HTTP_X_TURBO_REQUEST_ID"]
+      call.call(env)
+    end
+    state = nil
+    run_test do |page|
+      session.mount("<p>x</p>")
+      page.evaluate("document.addEventListener('turbo:reload', () => __prova__.reset().then((state) => console.log(state)))")
+      state = page.expect_console_message(predicate: ->(message) { message.text.match?(/\A(leaving|changed|null)\z/) }) { page.evaluate("Turbo.visit('/up')") }.text
+    end
+    expect(state).to eq("leaving")
   end
 
   it "opens another page if a navigation of the test interrupts the reset" do

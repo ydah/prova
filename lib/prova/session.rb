@@ -113,8 +113,11 @@ module Prova
       measure(:server_start) { @server = Server.new(Rails.application, host: config.server_host).start }
       # Rendering would use up a pending sign-in.
       warm_up = Thread.new { render_harness unless WardenSession.pending? }
-      measure(:browser_launch) { launch_browser }
-      warm_up.join
+      begin
+        measure(:browser_launch) { launch_browser }
+      ensure
+        warm_up.join
+      end
       measure(:context_open) { open_context }
       @started = true
       self
