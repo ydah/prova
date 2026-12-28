@@ -21,3 +21,23 @@ class AfterSetupTest < Prova::TestCase
     assert_equal [false, 1280], page.evaluate("[confirm('Sure?'), innerWidth]")
   end
 end
+
+class TeardownTest < Prova::TestCase
+  test "runs the teardown blocks on the page of the test, and resets it even if one fails" do
+    texts = []
+    failing = Class.new(Prova::TestCase) do
+      teardown { texts << page.locator("p").inner_text && raise("broken teardown") }
+      define_method(:test_mount) { mount("<p>x</p>") }
+    end
+    original = Prova.config.artifacts_dir
+    result = Dir.mktmpdir do |dir|
+      Prova.config.artifacts_dir = dir
+      failing.new(:test_mount).tap { |test| capture_io { test.run } }
+    end
+    assert_equal ["x"], texts
+    assert_includes result.failures.first.message, "broken teardown"
+    assert_equal 0, page.locator("p").count
+  ensure
+    Prova.config.artifacts_dir = original
+  end
+end

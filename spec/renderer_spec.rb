@@ -36,8 +36,8 @@ RSpec.describe Prova::Renderer do
     expect(render("<%= request.fullpath %>[<%= params[:x] %>]")).to eq("/[]")
   end
 
-  it "gives a component a session" do
-    expect(render("<% session[:x] = 1 %><%= session[:x] %>")).to eq("1")
+  it "gives a component a session and a response" do
+    expect(render("<% session[:x] = 1 %><%= session[:x] %> <%= response.status %>")).to eq("1 200")
   end
 
   it "renders with a controller class and a variant" do

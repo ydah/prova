@@ -128,6 +128,22 @@ RSpec.describe "Screenshot comparison" do
       end
     end
 
+    it "waits for an image that does not load only if the element has it, and then takes the element as it is" do
+      page.route("**/never.png", ->(_route, _request) {})
+      root = mount('<div id="other"><img src="/never.png" width="20" height="10"></div><div id="box">x</div>')
+      images = %w[box other].map do |id|
+        count = 0
+        element = root.locator("##{id}")
+        element.define_singleton_method(:screenshot) { |**options| super(**options).tap { count += 1 } }
+        screenshot = Prova::Screenshot.new(id, @file, 3_000)
+        screenshot.matches?(element)
+        expect(screenshot.failure_message).to start_with("Created")
+        count
+      end
+      expect(images.first).to be <= 3
+      expect(images.last).to be > 1
+    end
+
     it "reports an element that is not there" do
       mount("<p>Hi</p>")
       expect { Prova::Screenshot.new("box", @file, 200).matches?(page.locator("#box")) }.to raise_error(Playwright::TimeoutError, /#box/)

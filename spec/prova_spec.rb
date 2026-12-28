@@ -32,6 +32,33 @@ RSpec.describe Prova do
     names.each { |name| ENV[name] = original[name] }
   end
 
+  it "has the defaults that the README shows" do
+    names = %w[PROVA_BROWSER PROVA_ISOLATION PROVA_TRACE]
+    original = ENV.to_h.slice(*names)
+    names.each { |name| ENV.delete(name) }
+    code = File.read(File.expand_path("../README.md", __dir__))[/^Prova\.configure do \|config\|\n(  config\.browser = .*?)^end/m, 1]
+    settings = code.scan(/^  config\.(\w+) =/).flatten - ["context_options"]
+    shown = Prova::Configuration.new.tap { |config| binding.eval(code) }
+    values = [Prova::Configuration.new, shown].map { |config| settings.to_h { |name| [name, config.public_send(name)] } }
+    expect(values.first).to eq(values.last)
+    expect(settings).to include("viewport", "expect_timeout", "ignore_js_errors")
+    expect(Prova::Configuration.new).to have_attributes(context_options: {}, launch_args: [])
+  ensure
+    original.each { |name, value| ENV[name] = value }
+  end
+
+  it "prints the timings at shutdown on request" do
+    script = <<~RUBY
+      require "prova"
+      session = Struct.new(:timings, :counts).new({ mount: 1.5 }, { mount: 3 })
+      session.define_singleton_method(:stop) { puts "stopped" }
+      Prova.instance_eval { @session, @session_pid = session, Process.pid }
+      2.times { Prova.shutdown }
+    RUBY
+    outputs = [{ "PROVA_STATS" => "1" }, { "PROVA_STATS" => nil }].map { |env| IO.popen([env, RbConfig.ruby, "-e", script], err: %i[child out], &:read) }
+    expect(outputs).to match([/\[prova\] Timings\n +mount +1500\.0 ms  \(3 calls, average 500\.0 ms\)\nstopped\n\z/, "stopped\n"])
+  end
+
   it "reads the environment variables" do
     values = { "PROVA_BROWSER" => "firefox", "PROVA_CHANNEL" => "chrome", "PROVA_EXECUTABLE_PATH" => "/bin/browser",
                "PROVA_WS_ENDPOINT" => "ws://browser", "PROVA_SERVER_HOST" => "app.test", "PROVA_ISOLATION" => "test", "PROVA_TRACE" => "on" }

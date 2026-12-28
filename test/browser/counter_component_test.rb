@@ -31,7 +31,10 @@ class CounterComponentBrowserTest < Prova::TestCase
   end
 
   test "続けて検査できる" do
-    expect_element(mount(CounterComponent.new)).to_be_accessible.to_contain_text("0")
+    root = mount(CounterComponent.new)
+    before = assertions
+    expect_element(root).to_be_accessible.to_contain_text("0")
+    assert_equal 2, assertions - before
   end
 
   test "スクリーンショットを比べる" do

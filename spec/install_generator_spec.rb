@@ -18,6 +18,8 @@ RSpec.describe "prova:install" do
   it "pins Playwright, keeps other packages and adds a Minitest example" do
     package = @root.join("package.json")
     package.write('{"devDependencies":{"esbuild":"0.25.0"}}')
+    # It does not ask before it changes the file.
+    expect_any_instance_of(Thor::Shell::Basic).not_to receive(:file_collision)
     generate
     expect(JSON.parse(package.read)["devDependencies"]).to eq(
       "esbuild" => "0.25.0", "playwright" => Playwright::COMPATIBLE_PLAYWRIGHT_VERSION
@@ -31,6 +33,25 @@ RSpec.describe "prova:install" do
     expect(@root.join("config/initializers/prova.rb")).not_to exist
   end
 
+  it "installs the npm package, and stops if that fails" do
+    @root.join("package.json").write("{}")
+    @root.join("bin").mkdir
+    commands = @root.join("commands")
+    @root.join("bin/npm").write("#!/bin/sh\necho \"$@\" >> #{commands}\nexit $STATUS\n")
+    @root.join("bin/npm").chmod(0o755)
+    path = ENV.fetch("PATH")
+    ENV["PATH"] = "#{@root.join("bin")}:#{path}"
+    install = -> { Rails::Generators.invoke("prova:install", ["--quiet"], destination_root: @root.to_s) }
+    ENV["STATUS"] = "0"
+    install.call
+    ENV["STATUS"] = "3"
+    expect(&install).to raise_error(SystemExit)
+    expect(commands.read.lines(chomp: true).uniq).to eq(["install --save-dev --save-exact playwright@#{Playwright::COMPATIBLE_PLAYWRIGHT_VERSION}"])
+  ensure
+    ENV["PATH"] = path
+    ENV.delete("STATUS")
+  end
+
   it "sets up RSpec and a dedicated layout once, preserving edits on a second run" do
     @root.join("spec").mkdir
     helper = @root.join("spec/rails_helper.rb")
@@ -38,6 +59,7 @@ RSpec.describe "prova:install" do
     generate("--layout")
     expect(@root.join("spec/browser/prova_spec.rb").read).to include('require "rails_helper"', "mount")
     expect(helper.read.lines.map(&:strip)).to eq(['require "rspec/rails"', 'require "prova/rspec"'])
+    expect(JSON.parse(@root.join("package.json").read)).to include("private" => true)
     expect(@root.join(".gitignore").read).to eq("/node_modules\n/tmp/prova/\n")
     expect(@root.join("app/views/layouts/prova.html.erb").read).to include("stylesheet_link_tag", "javascript_importmap_tags", "yield")
     expect(@root.join("config/initializers/prova.rb").read).to include("Rails.env.test?", 'config.layout = "prova"')

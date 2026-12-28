@@ -67,6 +67,15 @@ RSpec.describe Prova::Session do
     run_test { |page| expect(page.evaluate("innerWidth")).to eq(1280) }
   end
 
+  it "keeps a listener from a test with isolation none until the next test that asks for isolation" do
+    texts = []
+    log = ->(page) { page.expect_console_message { page.evaluate("console.log('hello')") } }
+    run_test(isolation: :none) { |page| page.on("console", ->(message) { texts << message.text }) }
+    run_test(isolation: :none, &log)
+    2.times { run_test(&log) }
+    expect(texts).to eq(["hello"])
+  end
+
   it "keeps settings made before the tests, but not those made around one" do
     session.page.viewport_size = { width: 300, height: 300 }
     2.times { run_test { |page| expect(page.evaluate("innerWidth")).to eq(300) } }
@@ -1000,6 +1009,11 @@ RSpec.describe Prova::Session do
     expect { run_test { session.mount("<p>x</p>") } }.to raise_error(Prova::Error, /set PROVA_SERVER_HOST/)
   end
 
+  it "does not start its own browser if it cannot reach the configured one" do
+    config.ws_endpoint = "ws://127.0.0.1:#{TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }}"
+    expect { session.start }.to raise_error(StandardError)
+  end
+
   it "starts its own browser if the shared one stops" do
     Dir.mktmpdir do |dir|
       config.ws_endpoint = nil
@@ -1175,6 +1189,21 @@ RSpec.describe Prova::Session do
       popup.wait_for_timeout(50)
     end
     expect(result.js_errors.join).to match(/from popup.*explode/m)
+  end
+
+  it "shows the message of a JavaScript error once and only the start of its stack" do
+    result = run_test do |page|
+      page.evaluate(<<~JS)
+        () => new Promise(done => {
+          const dive = (depth) => { if (depth) dive(depth - 1); else throw new Error("first line\\nsecond line") }
+          setTimeout(done, 20)
+          setTimeout(() => dive(9))
+        })
+      JS
+    end
+    lines = result.js_errors.first.lines(chomp: true)
+    expect(lines.first(2)).to eq(["first line", "second line"])
+    expect(lines.drop(2)).to match(Array.new(5) { /\A\s+at dive/ })
   end
 
   it "reports each error that Stimulus catches in a controller once" do
@@ -1424,8 +1453,10 @@ RSpec.describe Prova::Session do
   it "keeps the artifacts of failing tests with the same name in one file, such as those of a shared group" do
     config.artifacts_dir = @browser_dir
     config.trace = :on
-    saved = %w[first second].map { |html| run_test("shared", failed: true) { session.mount(html) }.artifacts }
-    expect(saved.map { |paths| paths.map { |path| File.dirname(path) }.uniq.size }).to eq([1, 1])
+    saved = %w[first second].map { |html| run_test("is shared/#{"x" * 90}", failed: true) { session.mount(html) }.artifacts }
+    first, second = saved.map { |paths| paths.map { |path| File.basename(File.dirname(path)) }.uniq }
+    expect(first).to match([/\Ais_shared_x{50}-\h{10}\z/])
+    expect(second).to eq(["#{first.first}-2"])
     expect(saved.map { |paths| File.read(paths.grep(/dom\.html/).first) }).to eq(%w[first second])
   end
 
@@ -1480,10 +1511,13 @@ RSpec.describe Prova::Session do
   it "saves the console after a failing test closes the page" do
     Dir.mktmpdir do |dir|
       config.artifacts_dir = dir
-      result = run_test(failed: true) do |page|
-        page.evaluate("console.log('hint')")
-        page.close
-      end
+      result = nil
+      expect do
+        result = run_test(failed: true) do |page|
+          page.evaluate("console.log('hint')")
+          page.close
+        end
+      end.not_to output.to_stderr
       expect(result.artifacts.map { |path| File.basename(path) }).to eq(["console.log"])
     end
   end
@@ -1497,6 +1531,17 @@ RSpec.describe Prova::Session do
       expect(File.read(log)).to include("[warning] look here")
       expect(File.read(log)).not_to include("earlier")
     end
+  end
+
+  it "keeps the console of a failing test if it cannot take a screenshot" do
+    paths = nil
+    expect do
+      paths = run_test(failed: true) do |page|
+        page.evaluate("console.warn('look here')")
+        allow(page).to receive(:screenshot).and_raise(Playwright::Error.new(message: "no screenshot"))
+      end.artifacts
+    end.to output(/Could not save failure artifacts: .*no screenshot/).to_stderr
+    expect(paths.map { |path| File.basename(path) }).to eq(["console.log"])
   end
 
   it "shows the first errors in the console of a failing test" do
@@ -1521,16 +1566,20 @@ RSpec.describe Prova::Session do
       map = { version: 3, sources: ["../../javascript/controllers/broken_controller.js"], mappings: ";;AACA" }
       script = "\n\nconsole.warn('look here')\n//# sourceMappingURL=data:application/json;base64,#{[JSON.generate(map)].pack("m0")}"
       allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
-        env["PATH_INFO"] == "/bundle.js" ? [200, { "content-type" => "text/javascript" }, [script]] : call.call(env)
+        source = { "/bundle.js" => script, "/plain.js" => "   console.warn('no map')" }[env["PATH_INFO"]]
+        source ? [200, { "content-type" => "text/javascript" }, [source]] : call.call(env)
       end
       result = run_test(failed: true) do |page|
         page.evaluate("console.log('evaluated')")
         load = "([tag, src]) => new Promise(done => { const el = document.createElement(tag); el.onload = el.onerror = done; el.src = src; document.body.append(el) })"
         page.evaluate(load, arg: ["script", "/bundle.js"])
+        page.evaluate(load, arg: ["script", "/plain.js"])
         page.evaluate(load, arg: ["img", "/none.png"])
       end
       log = File.read(result.artifacts.grep(/console\.log/).first)
       expect(log).to include("[log] evaluated\n", "[warning] look here (app/javascript/controllers/broken_controller.js:2:1)\n")
+      # Browsers point at "warn" or at the parenthesis.
+      expect(log).to match(%r{\[warning\] no map \(http://[^/]+/plain\.js:1:(12|16)\)$})
       # Firefox does not log files that it cannot load.
       expect(log).to match(%r{404 \(Not Found\) \(http://[^/]+/none\.png\)$}) unless ENV["PROVA_BROWSER"] == "firefox"
     end

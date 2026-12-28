@@ -44,6 +44,28 @@ RSpec.describe "mount に渡せるもの" do
       .to raise_error(RSpec::Expectations::ExpectationNotMetError, /late/)
   end
 
+  it "checks another element with a matcher that failed before, and describes a matcher" do
+    root = mount "<p>one</p><b>two</b>"
+    matcher = have_text("two", timeout: 100)
+    expect(root.locator("p")).not_to have_text("two")
+    expect([root.locator("p"), root.locator("b")].map { |element| matcher.matches?(element) }).to eq([false, true])
+    expect([matcher, be_accessible].map(&:description)).to eq(['have text "two"', "be accessible"])
+  end
+
+  it "raises the error of Playwright for expect_element outside of Minitest" do
+    stub_const("Minitest::Assertion", Class.new(StandardError))
+    element = expect_element(mount("<p>one</p>"), timeout: 100)
+    expect { element.to_have_text("two") }.to raise_error(Playwright::AssertionError, /two/)
+    expect([:to_have_text, :have_text].map { |name| element.respond_to?(name) }).to eq([true, false])
+  end
+
+  it "answers only the paths that Prova uses" do
+    root = mount "<p>one</p>"
+    statuses = %w[harness mounts/abc session other].map { |path| page.evaluate("(path) => fetch(path).then(response => response.status)", arg: "/__prova__/#{path}") }
+    expect(statuses).to eq([200, 404, 204, 404])
+    expect(root).to have_text("one")
+  end
+
   it "_url ヘルパーが、テスト用サーバーを指す" do
     Todo.create!(title: "絶対 URL の行")
 

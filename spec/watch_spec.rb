@@ -73,9 +73,10 @@ RSpec.describe Prova::Watch do
   it "leaves the keyboard to a debugger during a run and reads it afterwards" do
     skip unless Process.respond_to?(:fork)
     FileUtils.rm([mini, other])
-    File.write(counter, 'RSpec.describe("counter") { it("asks") { puts "ready"; puts "got #{$stdin.gets.inspect}"; puts "again"; sleep 1 } }')
+    File.write(counter, 'RSpec.describe("counter") { it("asks") { puts "ready"; puts "got #{gets.inspect}"; puts "again"; sleep 1 } }')
     output = +""
-    PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run") do |reader, writer, _pid|
+    # Kernel#gets reads the files in ARGV first.
+    PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new(ARGV).run", counter) do |reader, writer, _pid|
       read = ->(text) { output << reader.readpartial(1024) until output.include?(text) }
       read.("ready")
       writer << "a long line\n"
@@ -171,10 +172,36 @@ RSpec.describe Prova::Watch do
     Process.kill(:KILL, -pid) rescue nil
   end
 
-  it "says so when the test process dies, and runs the same files again" do
+  { "Process.kill(:KILL, Process.pid)" => "SIGKILL", "exit!(true)" => "exit 0" }.each do |code, status|
+    it "says so when the test process ends with #{status}, and runs the same files again" do
+      skip unless Process.respond_to?(:fork)
+      File.write(counter, code)
+      expect { expect(watch.send(:run_tests, [counter])).to eq([counter]) }.to output(/test process ended early.*#{status}.*f: run/).to_stdout
+    end
+  end
+
+  it "closes the browser after each run" do
     skip unless Process.respond_to?(:fork)
-    File.write(counter, "Process.kill(:KILL, Process.pid)")
-    expect { expect(watch.send(:run_tests, [counter])).to eq([counter]) }.to output(/test process ended early.*SIGKILL.*f: run/).to_stdout
+    File.write(counter, 'Prova.define_singleton_method(:shutdown) { puts "closed" }; RSpec.describe("counter") { it("passes") { } }')
+    output, = rerun(counter, times: 1)
+    expect(output).to match(/0 failures.*closed/m)
+  end
+
+  it "stops at Ctrl-C while it waits for a key" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([mini, other])
+    File.write(counter, 'RSpec.describe("counter") { it("passes") { } }')
+    output = +""
+    PTY.spawn(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run; puts 'watch returned'") do |reader, writer, _pid|
+      output << reader.readpartial(1024) until output.include?("0 failures")
+      # The terminal turns the key into a signal, or the watcher does so once it reads keys.
+      sleep 1
+      writer << "\u0003"
+      output << reader.readpartial(1024) while reader.wait_readable(10)
+    rescue EOFError, Errno::EIO
+      nil
+    end
+    expect(output).to include("watch returned")
   end
 
   [0, 0.5].each do |delay|
@@ -220,6 +247,21 @@ RSpec.describe Prova::Watch do
     expect(output.scan("q: quit").size).to eq(2), output
   end
 
+  it "says that there are no failures to run again" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([mini, other])
+    File.write(counter, 'RSpec.describe("counter") { it("passes") { } }')
+    output, = Open3.capture2e(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run", stdin_data: "fq")
+    expect(output.scan(/1 example, 0 failures|No failures to rerun/)).to eq(["1 example, 0 failures", "No failures to rerun"])
+  end
+
+  it "says that it needs fork" do
+    allow(Process).to receive(:respond_to?).and_call_original
+    allow(Process).to receive(:respond_to?).with(:fork).and_return(false)
+    allow(watch).to receive(:run_tests)
+    expect { watch.run }.to raise_error(Prova::Error, /requires fork/)
+  end
+
   it "reruns only failing examples in separate RSpec and Minitest processes" do
     skip unless Process.respond_to?(:fork)
     File.write(counter, <<~RUBY)
@@ -231,8 +273,9 @@ RSpec.describe Prova::Watch do
         end
       end
     RUBY
+    File.write("test/test_helper.rb", 'require "active_support/testing/autorun"')
     File.write(mini, <<~RUBY)
-      require "active_support/testing/autorun"
+      require "test_helper"
       require "rails/test_unit/line_filtering"
       class CounterTest < Minitest::Test
         extend Rails::LineFiltering
@@ -250,6 +293,7 @@ RSpec.describe Prova::Watch do
     output, status = Open3.capture2e(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run",
                                      stdin_data: "fq")
     expect(status).to be_success, output
+    expect(output).not_to include("No failures")
     %w[rspec minitest].each do |name|
       expect(output.scan("#{name} ok").size).to eq(1), output
       expect(output.scan("#{name} bad").size).to eq(2), output
