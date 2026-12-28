@@ -55,7 +55,7 @@ jobs:
         run: |
           install_deps() { sudo env "PATH=$PATH" timeout "$1" npx playwright install-deps "$PROVA_BROWSER"; }
           install_deps 180 || { sudo sed -i 1d /etc/apt/apt-mirrors.txt && install_deps 600; }
-      - run: bundle exec rake
+      - run: bundle exec rake parallel
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

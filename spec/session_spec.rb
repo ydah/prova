@@ -18,7 +18,13 @@ RSpec.describe Prova::Session do
     FileUtils.rm_rf(@browser_dir)
   end
 
-  let(:config) { Prova::Configuration.new.tap { |config| config.ws_endpoint = @endpoint } }
+  let(:config) do
+    Prova::Configuration.new.tap do |config|
+      config.ws_endpoint = @endpoint
+      # The names of the tests here repeat, also in other processes.
+      config.artifacts_dir = @browser_dir
+    end
+  end
   let(:session) { described_class.new(config) }
 
   after { session.stop }
