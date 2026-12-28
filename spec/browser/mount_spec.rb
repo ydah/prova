@@ -32,7 +32,7 @@ RSpec.describe "mount に渡せるもの" do
     root = mount CounterComponent.new(start: 1)
 
     expect(root.get_by_role("status")).to have_text("1").and be_visible
-    expect { expect(root.get_by_role("status")).to have_text("1").and be_empty }
+    expect { expect(root.get_by_role("status")).to have_text("1").and be_empty(timeout: 300) }
       .to raise_error(RSpec::Expectations::ExpectationNotMetError, /empty/)
   end
 
