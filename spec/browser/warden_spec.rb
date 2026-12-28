@@ -33,6 +33,13 @@ RSpec.describe "Warden" do
     3.times { expect(mount(frame * 3).locator("turbo-frame").all_inner_texts).to eq(%w[Alice Alice Alice]) }
   end
 
+  it "loads the routes before a component renders, because Devise adds its helpers with them" do
+    page
+    loaded = false
+    allow(Rails.application.routes_reloader).to receive(:execute_unless_loaded) { loaded = true }
+    expect(mount(inline: "<%= routes.call %>", locals: { routes: -> { loaded } })).to have_text("true")
+  end
+
   it "renders the layout for the user" do
     login_as Todo.create!(title: "Alice")
     mount("<p>x</p>", navigate: true)

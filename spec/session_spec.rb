@@ -443,6 +443,29 @@ RSpec.describe Prova::Session do
     end
   end
 
+  {
+    "the next frame" => "requestAnimationFrame(change)",
+    "a timer without a delay" => "setTimeout(change)",
+    "an idle moment" => "(window.requestIdleCallback ?? setTimeout)(change)",
+    "a view transition" => "document.startViewTransition(change)",
+  }.each do |name, later|
+    it "lets code that waits for #{name} finish before the component goes away" do
+      html = <<~HTML
+        <p id="text">old</p>
+        <button onclick="#{later}">x</button>
+        <script>function change() { document.querySelector("#text").textContent = "new" }</script>
+      HTML
+      results = Array.new(5) { run_test { session.mount(html).get_by_role("button").click } }
+      expect(results.flat_map(&:js_errors)).to be_empty
+      run_test { |page| expect(page.evaluate("!!document.activeViewTransition")).to be(false) }
+    end
+  end
+
+  it "leaves the full screen" do
+    run_test { |page| page.evaluate("document.documentElement.requestFullscreen()") }
+    run_test { |page| expect(page.evaluate("[!!document.fullscreenElement, innerWidth]")).to eq([false, 1280]) }
+  end
+
   it "keeps the context after a click that opens no window" do
     run_test { |page| page.evaluate("void 0") }
     context = session.page.context

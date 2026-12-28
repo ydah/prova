@@ -116,6 +116,8 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Load the page again after a test with `isolation: :test` or `:context`, so that its state does not reach a test without it
 - Wait for Action Cable channels to unsubscribe before a test ends
 - Load the page again after a test that ends during a request, because its callback can still navigate
+- Let `requestAnimationFrame`, `requestIdleCallback`, `setTimeout` without a delay and `document.startViewTransition` run their code before the component goes away. A test that ended right after a click failed with an error such as `Cannot set properties of null`
+- Leave the full screen, and end a view transition, before the next test
 - Stop a navigation started at the end of a test, or a request that Prova interrupts, from failing it or the next one
 
 ### Speed
