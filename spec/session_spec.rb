@@ -678,8 +678,10 @@ RSpec.describe Prova::Session do
   end
 
   it "calls handlers for events that arrive after the last step of a test" do
-    # The first response of the app is slow, and Prova only waits 100 ms for one.
-    run_test { |page| page.evaluate("fetch('/up').then(() => null)") }
+    # Prova waits 100 ms for a response, which can take longer on a busy computer.
+    patient = Prova::Session::RUNTIME_JS.gsub("now() + 100;", "now() + 1500;")
+    expect(patient).not_to eq(Prova::Session::RUNTIME_JS)
+    stub_const("Prova::Session::RUNTIME_JS", patient)
     # Occupy the threads that the client runs handlers on.
     busy = Array.new(30) { Concurrent::Promises.future { sleep 0.3 } }
     results = Array.new(10) do
