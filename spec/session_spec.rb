@@ -1162,6 +1162,39 @@ RSpec.describe Prova::Session do
     expect(result.js_errors).to match([/remvoe.*unknown action/])
   end
 
+  it "ignores the JavaScript errors that the configuration names" do
+    session.config.ignore_js_errors = ["https://cdn.example.com/", /\Aknown/]
+    result = run_test do |page|
+      page.route("https://cdn.example.com/tag.js", lambda do |route, _request|
+        route.fulfill(contentType: "text/javascript", body: "function track() { throw new Error('tag') }\ntrack()")
+      end)
+      session.mount(<<~HTML)
+        <script src="https://cdn.example.com/tag.js"></script>
+        <script>throw new Error("known problem")</script>
+        <script>throw new Error("not known")</script>
+      HTML
+      page.evaluate("new Promise((resolve) => setTimeout(resolve, 50))")
+    end
+    expect(result.js_errors).to match([/\Anot known/])
+  ensure
+    session.config.ignore_js_errors = []
+  end
+
+  it "ignores the notice of a ResizeObserver that changes the size again" do
+    result = run_test do |page|
+      session.mount(<<~HTML)
+        <div id="box" style="height: 20px"></div>
+        <script>
+          new ResizeObserver(([{ target }]) => {
+            if (target.offsetHeight < 30) target.style.height = `${target.offsetHeight + 1}px`
+          }).observe(document.getElementById("box"))
+        </script>
+      HTML
+      page.wait_for_function("document.getElementById('box').offsetHeight === 30")
+    end
+    expect(result.js_errors).to be_empty
+  end
+
   it "says that a layout without a yield shows nothing" do
     result = run_test { session.mount("<p>x</p>", navigate: true, layout: "empty") }
     expect(result.server_errors.map(&:message)).to eq(["#prova-root is missing. Check that the layout yields its content"])

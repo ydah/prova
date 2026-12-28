@@ -271,6 +271,7 @@ page.clock.fast_forward("05:00") # Skips five minutes and fires the timers that 
 
 The app runs in the test process. WebMock and `travel_to` work there for requests
 that Ruby sends and times that it renders, but do not change the browser.
+Call `page.clock.set_fixed_time(Time.current)` after `travel_to` to give the browser the same time.
 Prova removes routes and restores the clock of the browser after each test, unless the isolation is `none`.
 
 Headless Chromium does not let a page copy to the clipboard without a permission. Firefox and WebKit do not need it, and do not know its name.
@@ -330,6 +331,7 @@ Prova.configure do |config|
   config.expect_timeout = 5_000
   config.settle_timeout = 2_000
   config.fail_on_js_errors = true
+  config.ignore_js_errors = [] # Such as ["https://tags.example.com/", /\AKnown problem/]
   config.trace = :off
   config.artifacts_dir = "tmp/prova"
 end
@@ -344,7 +346,8 @@ Prova warns and returns the locator. It also warns if a Turbo Frame, style sheet
 
 ## Debug failures
 
-Uncaught JavaScript errors fail the test, and so do errors in Stimulus controllers and Turbo Streams. With a source map, they name the source file instead of the bundle. Server exceptions propagate with
+Uncaught JavaScript errors fail the test, and so do errors in Stimulus controllers and Turbo Streams. With a source map, they name the source file instead of the bundle.
+To skip the errors of a script that you cannot change, add a part of the text that the failure shows, such as the URL of the script, to `config.ignore_js_errors`. Server exceptions propagate with
 their Ruby backtraces, also from Action Cable. Errors in a `stream_from` block only reach the Rails log. An exception that Rails turns into a 4xx response, such as `ActiveRecord::RecordNotFound`, does not fail the test. A failed test also names the jobs that did not run, says if Action Cable refused the connection or a subscription, and shows the first errors in the browser console.
 A failed expectation in a `page.route`, `page.on` or `page.expose_function` handler fails the test. Prova waits up to `settle_timeout` for handlers that are still running when the test ends. Look in `tmp/prova` for `failure.png`, `dom.html` and
 `console.log`, which names the file behind each line.

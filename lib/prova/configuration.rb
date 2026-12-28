@@ -8,7 +8,7 @@ module Prova
 
     attr_accessor :headless, :channel, :executable_path, :playwright_cli,
                   :ws_endpoint, :server_host, :viewport, :layout, :parent_controller, :render_controller,
-                  :expect_timeout, :action_timeout, :settle_timeout, :fail_on_js_errors,
+                  :expect_timeout, :action_timeout, :settle_timeout, :fail_on_js_errors, :ignore_js_errors,
                   :artifacts_dir, :launch_args, :context_options, :axe_path
     attr_reader :isolation, :browser, :trace
 
@@ -29,6 +29,7 @@ module Prova
       @action_timeout = 5_000
       @settle_timeout = 2_000
       @fail_on_js_errors = true
+      @ignore_js_errors = []
       @artifacts_dir = "tmp/prova"
       self.trace = env("PROVA_TRACE") || "off"
       @launch_args = []

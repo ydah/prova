@@ -61,6 +61,8 @@ module Prova
       set_offline set_storage_state storage_state=
     ].freeze
     VIEWPORT_METHODS = %i[set_viewport_size viewport_size=].freeze
+    # The browser only puts off the rest of the resizes. Chromium and Firefox do not report this.
+    HARMLESS = /\AResizeObserver loop /
     # Firefox and WebKit report requests that end because the page reloads or closes.
     INTERRUPTED = /NetworkError when attempting|due to access control checks|Load failed|aborted/
     # In seconds. An endless loop, or a dialog that opens during a navigation, can block a page for good.
@@ -85,7 +87,7 @@ module Prova
 
         raise server_errors.first if server_errors.any?
 
-        raise js_error_class, "JavaScript errors on the page:\n#{js_errors.join("\n")}", [location.join(":")]
+        raise js_error_class, "JavaScript errors on the page:\n#{js_errors.uniq.join("\n")}", [location.join(":")]
       end
     end
 
@@ -259,7 +261,8 @@ module Prova
 
     def collect_errors(result)
       result.server_errors.concat(@server.take_errors)
-      result.js_errors.concat(name_sources(@lock.synchronize { @page_errors.slice!(0..) }))
+      errors = name_sources(@lock.synchronize { @page_errors.slice!(0..) })
+      result.js_errors.concat(errors.grep_v(Regexp.union(*config.ignore_js_errors)))
     end
 
     def name_sources(lines)
@@ -421,7 +424,8 @@ module Prova
       @context.set_default_timeout(config.action_timeout)
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?
       @context.on("weberror", lambda do |event|
-        record(@page_errors, describe_error(event.error)) unless @resetting && event.error.message.match?(INTERRUPTED)
+        message = event.error.message
+        record(@page_errors, describe_error(event.error)) unless message.match?(HARMLESS) || (@resetting && message.match?(INTERRUPTED))
       end)
       @context.on("console", lambda do |message|
         next if message.text.empty?

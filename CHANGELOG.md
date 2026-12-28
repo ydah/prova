@@ -31,6 +31,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Add `perform_enqueued_jobs` and the other Active Job helpers to browser tests, and name the jobs that did not run when a test fails
 - Receive server-sent events from an `ActionController::Live` action, which Rails holds back in tests until the action ends
 - Add `context_options` for locale, time zone, color scheme and other browser context settings
+- Add `config.ignore_js_errors` to skip the errors of a script that you cannot change, such as one from another site
 - Combine element matchers with `and` and `or` in RSpec
 - Accept `navigate` and `layout` in `mount_preview`
 - Support `with_request_url`, `with_controller_class` and `with_variant` in an app without ViewComponent
@@ -141,6 +142,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 ### Fixed
 
+- Do not fail a test on WebKit for `ResizeObserver loop completed with undelivered notifications`, which Chromium and Firefox do not report
 - Answer a request with an image or another binary file in `page.route`, such as `route.fulfill(path: "a.png")`, which raised an error. This needs playwright-ruby-client 1.65.2
 - Save the screenshot, trace and other files of a failure in an RSpec example with `:aggregate_failures`
 - Mount components in a group that defines `let(:page)`
