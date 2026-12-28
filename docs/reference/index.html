@@ -365,7 +365,7 @@ each test, moves the mouse out of the page, and removes <code>page.on</code> and
 style sheets can survive page reuse. Use <code>isolation: :test</code> for tests that leave them.
 The browser does not cache what an action renders, even with <code>expires_in</code>, so that a test does not get the response of an earlier one.
 Popups close after each test. If a test changes the viewport,
-emulated media or the page outside <code>#prova-root</code>, also a field or the scroll position there, or leaves a WebSocket, an <code>EventSource</code>, a timer or an animation frame, Prova loads the page again.
+emulated media or the page outside <code>#prova-root</code>, also a field or the scroll position there, mounts a component with a <code>&lt;script&gt;</code>, or leaves a WebSocket, an <code>EventSource</code>, a timer or an animation frame, Prova loads the page again.
 If a test changes routes, the clock or other page settings,
 changes the viewport in Firefox, holds down a key, stores data in IndexedDB or a cache, or ends while a popup opens, the next
 test starts in a new browser context. Set isolation to <code>none</code> to keep them.</p>

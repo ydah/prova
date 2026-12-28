@@ -379,6 +379,14 @@ RSpec.describe Prova::Session do
       .to eq([["GET /todos?a=1 answered 404: ActiveRecord::RecordNotFound (Couldn't find Todo with 'id'=0)"], [], []])
   end
 
+  it "explains a script that waits for the page to load in a test that fails" do
+    notes = ["document.addEventListener('DOMContentLoaded', run)", "document.addEventListener('turbo:load', run)",
+             "document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', run) : run()"].map do |code|
+      run_test(failed: true) { session.mount("<script>function run() {} #{code}</script>") }.notes
+    end
+    expect(notes).to match([[/waits for DOMContentLoaded.*navigate: true/], [/waits for turbo:load/], []])
+  end
+
   it "explains a page refresh in a test that fails" do
     results = ["refresh", "append"].map do |action|
       run_test(failed: true) do
@@ -465,6 +473,15 @@ RSpec.describe Prova::Session do
       expect(results.flat_map(&:js_errors)).to be_empty
       run_test { |page| expect(page.evaluate("!!document.activeViewTransition")).to be(false) }
     end
+  end
+
+  it "mounts a component whose script declares names in several tests" do
+    html = <<~HTML
+      <x-name></x-name>
+      <script>const label = "ready"; class Label {}; customElements.define("x-name", class extends HTMLElement { connectedCallback() { this.textContent = label } })</script>
+    HTML
+    results = Array.new(2) { run_test { session.mount(html) && expect(session.page.locator("x-name").inner_text).to(eq("ready")) } }
+    expect(results.flat_map(&:js_errors)).to be_empty
   end
 
   it "leaves the full screen" do

@@ -77,6 +77,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Warn when `pause` does nothing because `HEADED=1` is missing
 - Accept `HEADED=true` and `PROVA_UPDATE_SCREENSHOTS=true`, which Prova ignored
 - Use the default for an environment variable that is empty, such as `PROVA_WS_ENDPOINT` on CI
+- Say in a failure that a script of the component waits for `DOMContentLoaded` or `turbo:load`, which needs `navigate: true`
 - Say in a failure when the component rendered nothing, such as if `render?` returns false
 - Explain which object a matcher checks, for example after `expect(page).to have_text("Hello")`
 - Name the replacement when a test calls a method of Capybara, such as `click_on`, `select` or `have_content`
@@ -115,6 +116,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Load the page again after a test adds an element next to `<body>`, as Turbo does with HTML in a stream response
 - Load the page again after a test with `isolation: :test` or `:context`, so that its state does not reach a test without it
 - Wait for Action Cable channels to unsubscribe before a test ends
+- Load the page again after a test that mounts a component with a `<script>`. One that declares a `const`, a class or a custom element failed from the second test on
 - Wait after `mount` until the page has also read the body of a response
 - Load the page again after a test that ends during a request, because its callback can still navigate
 - Let code that waits for a response, `requestAnimationFrame`, `requestIdleCallback`, `setTimeout` without a delay or `document.startViewTransition` finish before the component goes away. A test that ended right after a click failed with an error such as `Cannot set properties of null`
