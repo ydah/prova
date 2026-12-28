@@ -35,4 +35,21 @@ RSpec.describe Prova::Server do
       thread.join
     end
   end
+
+  it "lets the browser keep assets, but not what a controller rendered" do
+    controls = [{}, { "action_controller.instance" => Object.new }].map do |env|
+      app = ->(_) { [200, { "cache-control" => "public, max-age=60" }, []] }
+      described_class::Tracker.new(app).call(env)[1]["cache-control"]
+    end
+    expect(controls).to eq(["public, max-age=60", "no-cache"])
+  end
+
+  it "reports an error in the body of a response, but not a browser that went away" do
+    writer = server.send(:log_writer)
+    writer.unknown_error(IOError.new("closed stream"), nil, "Read")
+    writer.unknown_error(Errno::EPIPE.new, nil, "Read")
+    writer.unknown_error(RuntimeError.new("bad request"), nil, "HTTP parse error")
+    writer.unknown_error(RuntimeError.new("in the body"), nil, "Read")
+    expect(server.take_errors.map(&:message)).to eq(["in the body"])
+  end
 end

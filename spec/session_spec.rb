@@ -738,6 +738,15 @@ RSpec.describe Prova::Session do
     expect(results.flat_map(&:server_errors)).to be_empty
   end
 
+  it "reports a failure of a listener from outside of the test, or from one with isolation none, to the running test" do
+    request = ->(page) { page.expect_event("requestfinished") { page.evaluate("fetch('/up').then(() => null)") } }
+    fail_on = ->(event) { ->(page) { page.on(event, ->(_) { raise event }) } }
+    session.start
+    fail_on.call("response").call(session.page)
+    results = [run_test(isolation: :none, &fail_on.call("request")), run_test(isolation: :none, &request)]
+    expect(results.map { |result| result.server_errors.map(&:message).sort }).to eq([[], %w[request response]])
+  end
+
   it "accepts a dialog that two handlers answer" do
     session.start
     session.page.on("dialog", ->(dialog) { dialog.accept })
@@ -1013,7 +1022,16 @@ RSpec.describe Prova::Session do
 
   it "does not start its own browser if it cannot reach the configured one" do
     config.ws_endpoint = "ws://127.0.0.1:#{TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }}"
-    expect { session.start }.to raise_error(StandardError)
+    expect { session.begin_test("test") }.to raise_error(StandardError)
+    # Nothing keeps running, and the end of the test has nothing to report.
+    expect(session.server).to be_nil
+    expect(session.finish_test(failed: true).lines).to be_empty
+  end
+
+  it "counts what the timings add up" do
+    run_test { 2.times { session.mount("<p>x</p>") } }
+    expect(session.counts).to include(mount: 2, reset: 1)
+    expect(session.timings[:mount]).to be_positive
   end
 
   it "starts its own browser if the shared one stops" do
@@ -1024,8 +1042,9 @@ RSpec.describe Prova::Session do
       server.start
       session.begin_test("exit", unit: "file")
       session.mount("<p>shared</p>")
+      session.page.evaluate("new Promise(done => { setTimeout(done, 20); setTimeout(() => { throw new Error('before') }) })")
       server.stop
-      session.finish_test(failed: false)
+      expect(session.finish_test(failed: false).js_errors).to match([/before/])
       run_test { expect(session.mount("<p>alive</p>").inner_text).to eq("alive") }
     end
   end
