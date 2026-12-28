@@ -794,7 +794,8 @@ RSpec.describe Prova::Session do
 
   it "reports a failure of a listener from outside of the test, or from one with isolation none, to the running test" do
     request = ->(page) { page.expect_event("requestfinished") { page.evaluate("fetch('/up').then(() => null)") } }
-    fail_on = ->(event) { ->(page) { page.on(event, ->(_) { raise event }) } }
+    # A request of the page itself can still arrive.
+    fail_on = ->(event) { ->(page) { page.on(event, ->(subject) { raise event if subject.url.end_with?("/up") }) } }
     session.start
     fail_on.call("response").call(session.page)
     results = [run_test(isolation: :none, &fail_on.call("request")), run_test(isolation: :none, &request)]
