@@ -30,6 +30,13 @@ RSpec.describe "Regexps in the browser", type: :browser do
     expect(root.locator("a")).to have_attribute("href", %r{\A/a/b\z})
   end
 
+  it "can contain quotes in a chain of locators" do
+    root = mount(%q(<ul><li>Bob's "a" `b` >> <button>Edit</button></li></ul>))
+    [/Bob's/, /[']s/, /Bob\'s/, /s "a/, /a" `b/, /b` >>/, /(?<name>Bob)'/].each do |pattern|
+      expect(root.locator("li").filter(hasText: pattern).get_by_role("button")).to have_count(1), pattern.inspect
+    end
+  end
+
   it "keep their option i in every matcher" do
     root = mount('<p class="Error" id="Main">x</p><input value="Error"><select multiple><option selected>Red</option></select>')
     page.evaluate("document.title = 'Error'")

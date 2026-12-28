@@ -18,6 +18,7 @@ RSpec.describe "Accessibility checks" do
     expect(root).to be_accessible(except: ["button-name"])
     expect(root).to be_accessible(except: "button-name")
     expect(root).to be_accessible(tags: ["wcag2aaa"])
+    expect(root).to be_accessible(tags: ["image-alt"])
   end
 
   it "raises if there is nothing to check" do

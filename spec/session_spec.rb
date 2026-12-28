@@ -1133,7 +1133,9 @@ RSpec.describe Prova::Session do
 
   {
     "window.onerror" => "window.onerror = () => {}",
-    "the error handler of Stimulus" => "Stimulus.handleError = (error) => console.warn(error.message)"
+    "the error handler of Stimulus" => "Stimulus.handleError = (error) => console.warn(error.message)",
+    "the error handler with one that calls it" =>
+      "const handler = Stimulus.handleError; Stimulus.handleError = (...args) => { console.warn('own'); handler(...args); }"
   }.each do |name, script|
     it "reports the errors of a controller if the app replaces #{name}" do
       result = run_test(isolation: :test) do |page|
@@ -1161,8 +1163,18 @@ RSpec.describe Prova::Session do
   end
 
   it "says that a layout without a yield shows nothing" do
-    allow(Prova::MountRegistry).to receive(:register).and_return("../../up?")
-    run_test { expect { session.mount("<p>x</p>", navigate: true) }.to raise_error(Prova::Error, /#prova-root is missing/) }
+    result = run_test { session.mount("<p>x</p>", navigate: true, layout: "empty") }
+    expect(result.server_errors.map(&:message)).to eq(["#prova-root is missing. Check that the layout yields its content"])
+  end
+
+  it "mounts a component that leaves the page or replaces the body" do
+    result = run_test do |page|
+      session.mount("<form action='/up'></form><script>document.forms[0].submit()</script>", navigate: true)
+      page.wait_for_url(%r{/up})
+      session.mount("<script>document.body.innerHTML = '<p>new</p>'</script>", navigate: true)
+      expect(page.locator("p").inner_text).to eq("new")
+    end
+    expect(result.server_errors).to be_empty
   end
 
   it "reports a harness that fails to render once" do

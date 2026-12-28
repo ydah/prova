@@ -6,7 +6,7 @@ module Prova
   # The client sends the source of a Regexp to the browser as it is. JavaScript reads \A as the letter A,
   # so the pattern never matched, and an expectation such as not_to have_text(/\AError/) always passed.
   module JavaScriptRegex
-    TOKEN = /\\u\{[^}]*\}|\\.|\[:|&&|\(\?[imx-]+[:)]|\{\d+(?:,\d*)?\}|\{,\d+\}|./m
+    TOKEN = /\(\?<[^=!>]+>|\\k<[^>]+>|\\u\{[^}]*\}|\\.|\[:|&&|\(\?[imx-]+[:)]|\{\d+(?:,\d*)?\}|\{,\d+\}|./m
     # What \b takes for a part of a word in Ruby. In JavaScript it knows only ASCII.
     WORD = "[\\p{Alphabetic}\\p{M}\\p{Nd}\\p{Pc}]"
     SAME = {
@@ -17,7 +17,7 @@ module Prova
       "{" => "\\{", "}" => "\\}", "]" => "\\]"
     }.freeze
     # JavaScript gives these another meaning, or does not have them.
-    MISSING = /\A(?:\\[aegGKORXpPyY]|\(\?(?!-mix:|-?i:).+)\z/m
+    MISSING = /\A(?:\\[aegGKORXpPyY]|\(\?(?!<|-mix:|-?i:).+)\z/m
     NOT_IN_CLASS = ["\\H", "[:", "[", "&&"].freeze
 
     def initialize(regexp)
@@ -58,9 +58,9 @@ module Prova
       case token
       when /\A\\u\{/ then token[3..-2].split.map { |code| "\\u{#{code}}" }.join
       when /\A\{,/ then "{0#{token[1..]}"
-      when /\A\\[^a-zA-Z0-9]\z/ then "^$\\.*+?()[]{}|/#{kept}".include?(token[1]) ? token : token[1]
-      # Playwright ends a regexp in a selector at the first slash.
-      when "/" then "\\/"
+      # Playwright takes these for a part of the selector around the regexp.
+      when %r{\A\\?['"`>/]\z} then format("\\x%02x", token[-1].ord)
+      when /\A\\[^a-zA-Z0-9]\z/ then "^$\\.*+?()[]{}|#{kept}".include?(token[1]) ? token : token[1]
       else token
       end
     end

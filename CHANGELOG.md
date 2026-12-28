@@ -18,6 +18,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Match `\A`, `\z`, `\Z`, `\h` and extended regexps as Ruby does. The browser read them as JavaScript, so `not_to have_text(/\AError/)` always passed. A regexp that JavaScript cannot express, such as `/[[:alpha:]]/`, raises an error
 - Keep the `i` of a regexp in `have_title`, `have_class`, `have_id`, `have_value`, `have_values` and `have_css`. `not_to have_class(/error/i)` passed with the class `Error`
 - Match `\b`, `\u{2713}` and emoji in a regexp as Ruby does. `not_to have_text(/\bエラー\b/)` always passed
+- Find elements by a regexp with a quote or slash, such as `filter(hasText: /Bob's/).get_by_role("button")` or `get_by_title(%r{a/b})`, which raised a syntax error
 - Raise an error for a misspelled tag in `be_accessible(tags: ["wcag2a", "wcag2x"])`, which was ignored
 - Raise an error for `get_by_text(5)` and `filter(hasText: 5)`, which searched for the text `5i`, for `have_attribute("href", nil)`, which accepted any value, for `have_values("red")`, and for a block given to `mount` with HTML or to `mount_preview`, which never ran
 - Run the `teardown` blocks of a Minitest test before the page is reset. Before, `teardown { expect_element(page.locator(".error")).to_have_count(0) }` always passed, and what a block mounted or stored reached the next test

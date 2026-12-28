@@ -10,9 +10,9 @@ module Prova
       (element, options) => {
         const shown = element.checkVisibility({ visibilityProperty: true }) || getComputedStyle(element).display === "contents";
         if (!shown) return "The element is hidden, so axe-core cannot check it";
-        const known = new Set(window.axe.getRules().flatMap(({ tags }) => tags));
+        const known = new Set(window.axe.getRules().flatMap(({ ruleId, tags }) => [ruleId, ...tags]));
         // Some levels of WCAG have no rule.
-        const unknown = [options.runOnly ?? []].flat().filter(tag => !known.has(tag) && !/^wcag2[0-9]?a{1,3}$/.test(tag));
+        const unknown = [options.runOnly ?? []].flat().filter(tag => typeof tag === "string" && !known.has(tag) && !/^wcag2[0-9]?a{1,3}$/.test(tag));
         if (unknown.length) return `axe-core does not know the tags ${unknown.join(", ")}`;
         return window.__prova__.realTime(() => window.axe.run(element, options)).then(({ violations, passes, incomplete, inapplicable }) => {
           if (![violations, passes, incomplete, inapplicable].some(rules => rules.length)) return `No axe-core rule ran with ${JSON.stringify(options)}`;

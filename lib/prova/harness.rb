@@ -60,6 +60,8 @@ module Prova
         return head :not_found unless entry
 
         render html: helpers.tag.div(entry[:html].html_safe, id: "prova-root"), layout: entry[:layout]
+        # Check it here, because the component can replace the body or leave the page.
+        raise Prova::Error, "#prova-root is missing. Check that the layout yields its content" unless response.body.include?('id="prova-root"')
       end
 
       # The layout can yield what the mounted view gave to content_for.
