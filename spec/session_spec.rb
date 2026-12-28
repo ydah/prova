@@ -682,8 +682,10 @@ RSpec.describe Prova::Session do
     patient = Prova::Session::RUNTIME_JS.gsub("now() + 100;", "now() + 1500;")
     expect(patient).not_to eq(Prova::Session::RUNTIME_JS)
     stub_const("Prova::Session::RUNTIME_JS", patient)
-    # Occupy the threads that the client runs handlers on.
-    busy = Array.new(30) { Concurrent::Promises.future { sleep 0.3 } }
+    # The client runs handlers on other threads, which can start late.
+    allow(Concurrent::Promises).to receive(:future).and_wrap_original do |future, *args, &block|
+      future.call(*args) { |*values| sleep(0.03) && block.call(*values) }
+    end
     results = Array.new(10) do
       run_test do |page|
         # A script of the page itself can still arrive.
@@ -692,7 +694,6 @@ RSpec.describe Prova::Session do
         page.evaluate("void setTimeout(() => fetch('/up'))")
       end
     end
-    busy.each(&:wait)
     expect(results.map { |result| result.server_errors.map(&:message).sort }).to all(eq(%w[early late]))
   end
 
