@@ -448,6 +448,9 @@ RSpec.describe Prova::Session do
     "a timer without a delay" => "setTimeout(change)",
     "an idle moment" => "(window.requestIdleCallback ?? setTimeout)(change)",
     "a view transition" => "document.startViewTransition(change)",
+    "a response" => "fetch('/up').then((response) => response.text()).then(change)",
+    "an XMLHttpRequest" => "const xhr = new XMLHttpRequest(); xhr.onload = change; xhr.open('GET', '/up'); xhr.send()",
+    "a slow response" => "fetch('/slow').then(change)",
   }.each do |name, later|
     it "lets code that waits for #{name} finish before the component goes away" do
       html = <<~HTML
@@ -455,6 +458,9 @@ RSpec.describe Prova::Session do
         <button onclick="#{later}">x</button>
         <script>function change() { document.querySelector("#text").textContent = "new" }</script>
       HTML
+      allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
+        env["PATH_INFO"] == "/slow" ? sleep(0.12).then { [200, {}, []] } : call.call(env)
+      end
       results = Array.new(5) { run_test { session.mount(html).get_by_role("button").click } }
       expect(results.flat_map(&:js_errors)).to be_empty
       run_test { |page| expect(page.evaluate("!!document.activeViewTransition")).to be(false) }
