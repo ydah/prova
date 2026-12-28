@@ -23,6 +23,7 @@ module Prova
         @mutex = Mutex.new
         @pending = 0
         @errors = []
+        @refusals = []
         @streams = []
       end
 
@@ -35,6 +36,11 @@ module Prova
         # The next test must not get what this action rendered. Assets do not come from a controller and stay in the cache.
         if env["action_controller.instance"] && cacheable?(headers["cache-control"].to_s)
           headers = headers.merge("cache-control" => "no-cache")
+        end
+        # Rails turned the exception into a response, such as a 404. Firefox does not even log that, but asks for an icon.
+        if (error = env["action_dispatch.exception"]) && env["ORIGINAL_FULLPATH"] != "/favicon.ico"
+          refusal = "#{env["REQUEST_METHOD"]} #{env["ORIGINAL_FULLPATH"]} answered #{status}: #{error.class} (#{error.message.lines.first&.chomp})"
+          @mutex.synchronize { @refusals |= [refusal] }
         end
         [status, headers, body]
       rescue StandardError, ScriptError => e
@@ -63,6 +69,7 @@ module Prova
       def streams = @mutex.synchronize { @streams.dup }
       def take_streams = @mutex.synchronize { @streams.slice!(0..) }
       def take_errors = @mutex.synchronize { @errors.slice!(0..) }
+      def take_refusals = @mutex.synchronize { @refusals.slice!(0..) }
     end
 
     attr_reader :host, :port
@@ -143,6 +150,7 @@ module Prova
 
     def record_error(error) = @tracker.record(error)
     def take_errors = @tracker.take_errors
+    def take_refusals = @tracker.take_refusals
 
     def stop
       @puma&.stop(true)

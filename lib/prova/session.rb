@@ -187,6 +187,7 @@ module Prova
       isolate(unit, previous)
       @context.tracing.start_chunk(title: name) if tracing?
       @popups = 0
+      @server.take_refusals
       track_changes
     end
 
@@ -237,6 +238,7 @@ module Prova
       finish_handlers
       collect_errors(result)
       if @test && (failed || result.failed?(config))
+        result.notes.concat(@server.take_refusals.first(3))
         waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
         result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
         result.notes << "The last mount rendered nothing. A ViewComponent does so if render? returns false" if MountRegistry.current&.blank?

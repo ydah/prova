@@ -370,6 +370,15 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "names the exceptions behind the 4xx responses in a test that fails" do
+    allow_any_instance_of(TodosController).to receive(:index) { Todo.find(0) }
+    refused = lambda do |path, failed|
+      run_test(failed: failed) { |page| page.evaluate("fetch('#{path}').then(() => null)") }.notes.grep_v(/Console error/)
+    end
+    expect([["/todos?a=1", true], ["/nowhere", false], ["/up", true]].map { |arguments| refused.call(*arguments) })
+      .to eq([["GET /todos?a=1 answered 404: ActiveRecord::RecordNotFound (Couldn't find Todo with 'id'=0)"], [], []])
+  end
+
   it "explains a page refresh in a test that fails" do
     results = ["refresh", "append"].map do |action|
       run_test(failed: true) do
