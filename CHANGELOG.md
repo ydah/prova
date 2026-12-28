@@ -141,6 +141,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 
 ### Fixed
 
+- Answer a request with an image or another binary file in `page.route`, such as `route.fulfill(path: "a.png")`, which raised an error. This needs playwright-ruby-client 1.65.2
 - Save the screenshot, trace and other files of a failure in an RSpec example with `:aggregate_failures`
 - Mount components in a group that defines `let(:page)`
 - Keep showing warnings after two requests read their first session at once. Rails 8.1 and earlier could turn them off until the process ended
