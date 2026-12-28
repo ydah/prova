@@ -3,6 +3,7 @@
 require "playwright"
 require "timeout"
 require_relative "javascript_regex"
+require_relative "matchers"
 
 module Prova
   class Session

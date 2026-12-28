@@ -18,4 +18,10 @@ RSpec.describe "Loading Prova" do
     output = IO.popen([RbConfig.ruby, "-e", script], err: %i[child out], &:read)
     expect(output).to eq("Playwright::TimeoutError\nPlaywright::AssertionError\n")
   end
+
+  it "checks the text of locators before the first expectation" do
+    script = 'require "prova"; Prova::Session; Object.new.extend(Playwright::LocatorUtils).get_by_text(5)'
+    output = IO.popen([RbConfig.ruby, "-e", script], err: %i[child out], &:read)
+    expect(output).to include("Expected the text to find to be a string or regexp, got 5")
+  end
 end
