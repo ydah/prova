@@ -469,7 +469,8 @@ RSpec.describe Prova::Session do
       allow(Rails.application).to receive(:call).and_wrap_original do |call, env|
         env["PATH_INFO"] == "/slow" ? sleep(0.12).then { [200, {}, []] } : call.call(env)
       end
-      results = Array.new(5) { run_test { session.mount(html).get_by_role("button").click } }
+      busy = "<script>setInterval(() => { for (const start = Date.now(); Date.now() - start < 60;); })</script>"
+      results = [html, html, html, html + busy, html + busy].map { |content| run_test { session.mount(content).get_by_role("button").click } }
       expect(results.flat_map(&:js_errors)).to be_empty
       run_test { |page| expect(page.evaluate("!!document.activeViewTransition")).to be(false) }
     end
