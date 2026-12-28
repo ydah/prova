@@ -11,8 +11,8 @@ RSpec.describe "prova:install" do
     end
   end
 
-  def generate(*options)
-    Rails::Generators.invoke("prova:install", ["--quiet", "--skip-install", *options], destination_root: @root.to_s)
+  def generate(*options, **config)
+    Rails::Generators.invoke("prova:install", ["--quiet", "--skip-install", *options], destination_root: @root.to_s, **config)
   end
 
   it "pins Playwright, keeps other packages and adds a Minitest example" do
@@ -22,7 +22,11 @@ RSpec.describe "prova:install" do
     expect(JSON.parse(package.read)["devDependencies"]).to eq(
       "esbuild" => "0.25.0", "playwright" => Playwright::COMPATIBLE_PLAYWRIGHT_VERSION
     )
-    expect(@root.join("test/browser/prova_test.rb").read).to include("Prova::TestCase", "expect_element")
+    sample = @root.join("test/browser/prova_test.rb")
+    expect(sample.read).to include("Prova::TestCase", "expect_element")
+    sample.write("edited")
+    generate
+    expect(sample.read).to eq("edited")
     expect(@root.join("bin/prova")).to be_executable
     expect(@root.join("config/initializers/prova.rb")).not_to exist
   end
@@ -32,15 +36,25 @@ RSpec.describe "prova:install" do
     helper = @root.join("spec/rails_helper.rb")
     helper.write('require "rspec/rails"')
     generate("--layout")
-    sample = @root.join("spec/browser/prova_spec.rb")
-    expect(sample.read).to include('require "rails_helper"', "mount")
-    sample.write("edited")
-    generate("--layout")
-    expect(sample.read).to eq("edited")
+    expect(@root.join("spec/browser/prova_spec.rb").read).to include('require "rails_helper"', "mount")
     expect(helper.read.lines.map(&:strip)).to eq(['require "rspec/rails"', 'require "prova/rspec"'])
     expect(@root.join(".gitignore").read).to eq("/node_modules\n/tmp/prova/\n")
     expect(@root.join("app/views/layouts/prova.html.erb").read).to include("stylesheet_link_tag", "javascript_importmap_tags", "yield")
     expect(@root.join("config/initializers/prova.rb").read).to include("Rails.env.test?", 'config.layout = "prova"')
+    files = %w[bin/prova spec/browser/prova_spec.rb app/views/layouts/prova.html.erb config/initializers/prova.rb].map { |path| @root.join(path) }
+    files.each { |file| file.write("edited") }
+    generate("--layout")
+    expect(files.map(&:read)).to all(eq("edited"))
+    expect(helper.read.scan("prova/rspec").size).to eq(1)
+  end
+
+  it "keeps package.json when it is destroyed" do
+    generate
+    package = @root.join("package.json")
+    package.write('{"devDependencies":{"playwright":"1.0.0"}}')
+    generate(behavior: :revoke)
+    expect(package.read).to eq('{"devDependencies":{"playwright":"1.0.0"}}')
+    expect(@root.join("bin/prova")).not_to exist
   end
 
   it "ignores only what the app does not ignore yet" do

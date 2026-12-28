@@ -12,6 +12,14 @@ class LaidOutComponentPreview < ViewComponent::Preview
   def counter = render(CounterComponent.new)
 end
 
+class CookieComponent < ViewComponent::Base
+  def call = tag.p(helpers.cookies[:name])
+end
+
+class CookieComponentPreview < ViewComponent::Preview
+  def with_cookie = render(CookieComponent.new)
+end
+
 RSpec.describe "ViewComponent helpers" do
   it "mounts a parameterized preview without replacing the Playwright page" do
     root = mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
@@ -25,6 +33,15 @@ RSpec.describe "ViewComponent helpers" do
     end
   end
 
+  it "renders a preview with the cookies of the browser" do
+    cookies[:name] = "Alice"
+    expect(mount_preview(:with_cookie, from: CookieComponentPreview)).to have_text("Alice")
+  end
+
+  it "rejects a block for a preview" do
+    expect { mount_preview(:with_start, from: CounterComponentPreview) { "text" } }.to raise_error(ArgumentError, /block/)
+  end
+
   it "loads a full page for a preview" do
     root = mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 }, navigate: true, layout: "application")
     root.get_by_role("button").click
@@ -34,14 +51,14 @@ RSpec.describe "ViewComponent helpers" do
   end
 
   it "uses the selected request, controller and variant during rendering" do
-    with_controller_class(TodosController) do
+    root = with_controller_class(TodosController) do
       with_request_url("/todos?x=1") do
         with_variant(:phone) do
-          root = mount(inline: "<%= request.fullpath %> <%= controller.class %> <%= lookup_context.variants.first %>")
-          expect(root).to have_text("/todos?x=1 TodosController phone")
+          mount(inline: "<%= request.fullpath %> <%= controller.class %> <%= lookup_context.variants.first %>")
         end
       end
     end
+    expect(root).to have_text("/todos?x=1 TodosController phone")
 
     expect(mount(inline: "<%= controller.class %>")).to have_text("ApplicationController")
   end

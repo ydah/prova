@@ -44,6 +44,7 @@ class CounterComponentBrowserTest < Prova::TestCase
       assert_includes assert_raises(Minitest::Assertion) { check.call('not_to_match_screenshot("a")') }.message, "not to match"
       root.evaluate("(root) => { root.textContent = 'Changed' }")
       check.call('not_to_match_screenshot("a").to_have_text("Changed")')
+      assert_includes assert_raises(Minitest::Assertion) { check.call('to_match_screenshot("a")') }.message, "differs"
     end
   end
 
@@ -52,7 +53,8 @@ class CounterComponentBrowserTest < Prova::TestCase
 
     expect_element(link).to_have_attribute("href", "/up").not_to_have_attribute("href", "/down")
     expect_element(link, timeout: 100).to_have_attribute("href", value: "/up")
-    assert_raises(Minitest::Assertion) { expect_element(link, timeout: 100).to_have_attribute("href", "/down") }
+    error = assert_raises(Minitest::Assertion) { expect_element(link, timeout: 100).to_have_attribute("href", "/down") }
+    assert_includes error.message, "timeout 100ms"
   end
 
   test "CSS で隠れている本文は見えない" do

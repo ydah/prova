@@ -31,4 +31,11 @@ RSpec.describe "Browser isolation" do
     skip unless Prova.config.headless
     expect { pause }.to output(/isolation_spec.*HEADED=1/).to_stderr
   end
+
+  it "opens the debugger if the browser has a window" do
+    page
+    allow(Prova.config).to receive(:headless).and_return(false)
+    expect(page).to receive(:pause)
+    pause
+  end
 end

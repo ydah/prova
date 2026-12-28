@@ -32,6 +32,26 @@ RSpec.describe Prova do
     names.each { |name| ENV[name] = original[name] }
   end
 
+  it "reads the environment variables" do
+    values = { "PROVA_BROWSER" => "firefox", "PROVA_CHANNEL" => "chrome", "PROVA_EXECUTABLE_PATH" => "/bin/browser",
+               "PROVA_WS_ENDPOINT" => "ws://browser", "PROVA_SERVER_HOST" => "app.test", "PROVA_ISOLATION" => "test", "PROVA_TRACE" => "on" }
+    original = ENV.to_h.slice(*values.keys)
+    ENV.update(values)
+    config = Prova::Configuration.new
+    expect(config).to have_attributes(browser: :firefox, channel: "chrome", executable_path: "/bin/browser", ws_endpoint: "ws://browser",
+                                      server_host: "app.test", isolation: :test, trace: :on)
+    expect(config.launch_options).to include(channel: "chrome", executablePath: "/bin/browser")
+  ensure
+    values.each_key { |name| ENV[name] = original[name] }
+  end
+
+  it "does not need Warden or its test helpers" do
+    hide_const("Warden")
+    expect(Prova::WardenSession).not_to be_pending
+    stub_const("Warden::Manager", Class.new)
+    expect(Prova::WardenSession).not_to be_pending
+  end
+
   it "rejects invalid browser, isolation and trace settings" do
     config = Prova::Configuration.new
     expect { config.browser = :unknown }.to raise_error(ArgumentError, /browser/)

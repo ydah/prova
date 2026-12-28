@@ -45,6 +45,17 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { mount "<p>after</p>" }.not_to output.to_stderr
   end
 
+  it "names only the first of many files that did not load" do
+    page.evaluate(<<~JS)
+      () => Promise.all([1, 2, 3, 4, 5].map((number) => new Promise((resolve) => {
+        const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `/missing${number}.css` });
+        link.onerror = () => resolve(null);
+        document.head.append(link);
+      })))
+    JS
+    expect { mount "<p>after</p>" }.to output(/ load (\S+missing\d\.css(, | )){3}and 2 more$/).to_stderr
+  end
+
   it "warns once when it cannot check Stimulus connections" do
     page.evaluate("delete window.Stimulus")
     expect { mount '<section data-controller="disclosure"></section>' }.to output(/window.Stimulus/).to_stderr

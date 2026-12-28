@@ -42,7 +42,9 @@ RSpec.describe Prova::Watch do
   end
 
   it "runs everything if any edit has no match" do
-    expect(watch.targets([counter, "app/views/shared/_row.html.erb"])).to contain_exactly(counter, mini, other)
+    ["app/views/shared/_row.html.erb", "app/components/row_component.rb", "app/controllers/counter_controller.rb"].each do |file|
+      expect(watch.targets([counter, file])).to contain_exactly(counter, mini, other), file
+    end
   end
 
   it "runs only the tests in the given files and directories" do
@@ -112,11 +114,10 @@ RSpec.describe Prova::Watch do
     expect(output.scan(["#{mini}:0", "test/shared.rb:2"].inspect).size).to eq(2), output
   end
 
-  it "joins file changes made during a run and keeps the key that follows" do
+  it "joins file changes made during a run and keeps the keys that follow" do
     events = Queue.new
-    [["a.rb"], ["b.rb"], ["a.rb"], "q"].each { |event| events << event }
-    expect(watch.send(:next_event, events)).to eq(%w[a.rb b.rb])
-    expect(watch.send(:next_event, events)).to eq("q")
+    [["a.rb"], ["b.rb"], ["a.rb"], "f", "q", ["c.rb"]].each { |event| events << event }
+    expect(Array.new(4) { watch.send(:next_event, events) }).to eq([%w[a.rb b.rb], "f", "q", %w[c.rb]])
   end
 
   it "starts each output line at the first column of a terminal" do

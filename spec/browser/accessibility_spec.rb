@@ -2,7 +2,9 @@ require "rails_helper"
 
 RSpec.describe "Accessibility checks" do
   it "accepts an accessible component" do
-    expect(mount(CounterComponent.new)).to be_accessible
+    root = mount(CounterComponent.new)
+    expect(root).to be_accessible
+    expect { expect(root).not_to be_accessible }.to raise_error(RSpec::Expectations::ExpectationNotMetError, /Expected accessibility violations/)
   end
 
   it "names the rule, its impact and the elements" do

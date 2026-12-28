@@ -115,6 +115,26 @@ RSpec.describe Prova::Session do
     Warden.test_reset!
   end
 
+  it "does not show the user of the last test in the layout" do
+    login_as Todo.create!(title: "Alice")
+    names = []
+    2.times { run_test { |page| names << page.locator("#account").inner_text } }
+    expect(names).to eq(["Alice", ""])
+  ensure
+    Warden.test_reset!
+  end
+
+  it "reports a request that does not end" do
+    session.start
+    allow(session.server).to receive(:wait_for_pending_requests).and_wrap_original { |wait| wait.call(timeout: 0.1) }
+    started, release = Queue.new, Queue.new
+    allow_any_instance_of(TodosController).to receive(:index) { |controller| (started << true) && release.pop && controller.head(:ok) }
+    result = run_test { |page| page.evaluate("void fetch('/todos').catch(() => {})") || started.pop }
+    expect(result.server_errors.map(&:message)).to eq(["Timed out waiting for pending requests"])
+  ensure
+    release << true
+  end
+
   it "waits for channels to unsubscribe before the test ends" do
     jar = ActionDispatch::TestRequest.create.cookie_jar.tap { |cookies| cookies.signed[:name] = "writer" }
     run_test do |page|
@@ -174,6 +194,12 @@ RSpec.describe Prova::Session do
     run_test { |page| page.viewport_size = { width: 375, height: 600 } }
     run_test { |page| expect(page.evaluate(size)).to eq(before) }
     expect(session.page.equal?(first)).to be(config.browser != :firefox)
+  end
+
+  it "restores a viewport from the context options" do
+    config.context_options = { viewport: { width: 500, height: 400 } }
+    run_test { |page| page.viewport_size = { width: 375, height: 600 } }
+    run_test { |page| expect(page.evaluate("[innerWidth, innerHeight]")).to eq([500, 400]) }
   end
 
   [{}, { colorScheme: "dark", reducedMotion: "reduce" }].each do |options|
@@ -568,7 +594,9 @@ RSpec.describe Prova::Session do
   end
 
   it "closes a dialog that the test waited for but did not answer" do
-    run_test { |page| page.expect_event("dialog") { page.evaluate("void setTimeout(() => confirm('Open?'))") } }
+    expect do
+      run_test { |page| page.expect_event("dialog") { page.evaluate("void setTimeout(() => confirm('Open?'))") } }
+    end.not_to output.to_stderr
     run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
   end
 
@@ -576,7 +604,7 @@ RSpec.describe Prova::Session do
     stub_const("Prova::Session::RESET_TIMEOUT", 1)
     expect do
       run_test { |page| page.evaluate("void setTimeout(() => { while (true); })") }
-    end.to output(/did not respond/).to_stderr
+    end.to output(/did not respond after "test"/).to_stderr
     run_test { |page| expect(page.evaluate("1 + 1")).to eq(2) }
   end
 
@@ -667,6 +695,23 @@ RSpec.describe Prova::Session do
       end
     end
     expect(results.map { |result| result.server_errors.map(&:message) }).to all(eq(["refused"]))
+  end
+
+  it "calls a listener once if it is added twice" do
+    texts = []
+    listener = ->(message) { texts << message.text }
+    run_test do |page|
+      2.times { page.on("console", listener) }
+      page.expect_console_message { page.evaluate("console.log('hello')") }
+    end
+    expect(texts).to eq(["hello"])
+  end
+
+  it "stops waiting for an element after the configured time" do
+    config.action_timeout = 100
+    # It can take longer than that.
+    allow(session).to receive(:load_harness)
+    expect { session.page.click("#missing") }.to raise_error(Playwright::TimeoutError, /Timeout 100ms/)
   end
 
   it "keeps a listener from outside of a test that adds the same one" do
@@ -976,8 +1021,9 @@ RSpec.describe Prova::Session do
   end
 
   it "does not blame a new file for a late error from the previous one" do
-    run_test { |page| page.evaluate("void setTimeout(() => { throw new Error('late') }, 20)") }
-    sleep 0.1
+    run_test { nil }
+    # The reset stops the timers of the test.
+    session.page.evaluate("new Promise(done => { setTimeout(done, 20); setTimeout(() => { throw new Error('late') }) })")
     expect(run_test(unit: "another file") { nil }.js_errors).to be_empty
   end
 
@@ -1064,9 +1110,11 @@ RSpec.describe Prova::Session do
       end
     end
     expect(pages.uniq.size).to eq(config.browser == :chromium ? 3 : 1)
+    expect(session.page.context.browser.contexts.size).to eq(1)
   end
 
   it "keeps the page when a test leaves browser settings alone" do
+    run_test { |page| page.viewport_size = { width: 300, height: 300 } }
     run_test { |page| page.evaluate("window.kept = true") }
     run_test { |page| expect(page.evaluate("window.kept")).to be(true) }
   end
@@ -1302,6 +1350,11 @@ RSpec.describe Prova::Session do
       driver("1.2.3")
       expect { session.start }.to output(/1\.2\.3.*npm install.*playwright@#{Playwright::COMPATIBLE_PLAYWRIGHT_VERSION}/).to_stderr
     end
+
+    it "does not warn about another patch version of the npm package" do
+      driver(Playwright::COMPATIBLE_PLAYWRIGHT_VERSION.sub(/\d+\z/, "99"))
+      expect { session.start }.not_to output.to_stderr
+    end
   end
 
   it "keeps warnings on when the first requests read their sessions at once" do
@@ -1374,6 +1427,19 @@ RSpec.describe Prova::Session do
     saved = %w[first second].map { |html| run_test("shared", failed: true) { session.mount(html) }.artifacts }
     expect(saved.map { |paths| paths.map { |path| File.dirname(path) }.uniq.size }).to eq([1, 1])
     expect(saved.map { |paths| File.read(paths.grep(/dom\.html/).first) }).to eq(%w[first second])
+  end
+
+  it "saves a trace of every test on request" do
+    config.trace = :on
+    saved = [false, true].map { |failed| run_test("failed: #{failed}", failed: failed) { session.mount("<p>x</p>") }.artifacts }
+    expect(saved.map { |paths| paths.map { |path| File.basename(path) } }).to eq([["trace.zip"], ["failure.png", "dom.html", "trace.zip"]])
+    expect(saved.flatten.map { |path| File.size(path) }).to all(be_positive)
+  end
+
+  it "works in an app without Active Job and Action Cable" do
+    session.start
+    %w[ActiveJob ActionCable].each { |name| hide_const(name) }
+    2.times { run_test(failed: true, isolation: :context) { expect(session.mount("<p>x</p>").inner_text).to eq("x") } }
   end
 
   it "reads source maps once for all failing tests" do

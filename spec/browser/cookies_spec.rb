@@ -77,7 +77,8 @@ RSpec.describe "Cookies" do
     cookies.delete(:theme)
     expect(cookies[:theme]).to be_nil
     expect(mount(inline: "<%= cookies[:theme].inspect %>")).to have_text("nil")
-    cookies[:theme] = "dark"
+    cookies.store("theme=a==; path=/")
+    expect(cookies[:theme]).to eq("a==")
     cookies.store("theme=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT")
     expect(cookies[:theme]).to be_nil
   end

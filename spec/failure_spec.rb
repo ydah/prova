@@ -75,7 +75,7 @@ RSpec.describe "Browser failure reporting" do
     end
   end
 
-  it "names the line of a Minitest test that breaks JavaScript" do
+  it "names the line of a Minitest test that breaks JavaScript, and the replacement for a method of Capybara" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "broken_test.rb")
       File.write(path, <<~RUBY)
@@ -86,10 +86,13 @@ RSpec.describe "Browser failure reporting" do
           test "breaks" do
             mount('<button onclick="missing()">x</button>').get_by_role("button").click
           end
+
+          test("uses Capybara") { mount("<button>Save</button>").click_on("Save") }
         end
       RUBY
       output, = Open3.capture2e({ "PROVA_TEST_ARTIFACTS" => dir }, RbConfig.ruby, "-Itest", path)
       expect(output).to match(/BrokenTest#test_breaks \[.*broken_test\.rb:5\]:\nJavaScript errors on the page:/)
+      expect(output).to include("[prova] Prova does not have click_on. Use for example")
     end
   end
 end

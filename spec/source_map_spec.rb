@@ -24,6 +24,13 @@ RSpec.describe Prova::SourceMap do
     expect(resolve("http://127.0.0.1:1/assets/app-1.js:3:5")).to eq("src/a.js:3:3")
   end
 
+  it "reads the long lines of a minified bundle, including code without a source" do
+    # Column 1001 is a.js:1:1001 and column 1033 is a.js:1:986.
+    files["/assets/app-2.js.map"] = JSON.generate(map.merge(mappings: "A,w+BAAw+B,gCAAf"))
+    positions = [1000, 1001, 1032, 1033].map { |column| resolve("http://127.0.0.1:1/assets/app-1.js:1:#{column}") }
+    expect(positions).to eq(["http://127.0.0.1:1/assets/app-1.js:1:1000", "src/a.js:1:1001", "src/a.js:1:1001", "src/a.js:1:986"])
+  end
+
   it "keeps a position whose source has no usable name" do
     [[nil, nil], ["~foo", "~foo"], []].each do |sources|
       files["/assets/app-2.js.map"] = JSON.generate(map.merge(sources:))

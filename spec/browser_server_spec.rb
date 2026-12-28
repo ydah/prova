@@ -9,7 +9,8 @@ RSpec.describe Prova::BrowserServer do
 
   around do |example|
     Dir.mktmpdir do |dir|
-      config.artifacts_dir = dir
+      # The directory does not exist yet.
+      config.artifacts_dir = File.join(dir, "prova")
       example.run
     ensure
       server.stop
@@ -50,11 +51,21 @@ RSpec.describe Prova::BrowserServer do
     expect(server.endpoint).to be_nil
   end
 
-  it "ignores a stale file even if another process has reused the PID" do
+  it "ignores and replaces a stale file even if another process has reused the PID" do
+    server.start
     path = File.join(config.artifacts_dir, "browser.json")
-    File.write(path, JSON.generate(pid: Process.pid, endpoint: "ws://127.0.0.1:1/old", browser: config.browser))
+    metadata = JSON.parse(File.read(path))
+    server.stop
+    expect(File).not_to exist(path)
+
+    stale = JSON.generate(metadata.merge("pid" => Process.pid, "note" => "This makes the old file longer than the new one"))
+    File.write(path, stale)
     expect(server.endpoint).to be_nil
     server.stop
     expect(File).not_to exist(path)
+
+    File.write(path, stale)
+    endpoint = server.start
+    expect(server.endpoint).to eq(endpoint)
   end
 end

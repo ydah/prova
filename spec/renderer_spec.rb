@@ -32,18 +32,26 @@ RSpec.describe Prova::Renderer do
       renderer.with_request_url("/todos") { expect(render("<%= request.fullpath %>")).to eq("/todos") }
       expect(render("<%= current_page?('/todos') %>")).to eq("true")
     end
+    renderer.with_request_url("/todos?x=why?") { expect(render("<%= params[:x] %>")).to eq("why?") }
     expect(render("<%= request.fullpath %>[<%= params[:x] %>]")).to eq("/[]")
+  end
+
+  it "gives a component a session" do
+    expect(render("<% session[:x] = 1 %><%= session[:x] %>")).to eq("1")
   end
 
   it "renders with a controller class and a variant" do
     source = "<%= controller.class %> <%= request.path %> <%= lookup_context.variants.inspect %>"
+    expect(render(source)).to eq("ApplicationController / []")
     renderer.with_request_url("/todos") do
       renderer.with_controller_class(TodosController) do
         renderer.with_variant(:phone) { expect(render(source)).to eq("TodosController /todos [:phone]") }
       end
       expect(render(source)).to eq("ApplicationController /todos []")
     end
+    renderer.with_controller_class(TodosController) { expect(render(source)).to eq("TodosController / []") }
     renderer.with_variant(:phone) do
+      expect(render(source)).to eq("ApplicationController / [:phone]")
       renderer.with_request_url("/todos") { expect(render(source)).to eq("ApplicationController /todos [:phone]") }
     end
     expect(render(source)).to eq("ApplicationController / []")
