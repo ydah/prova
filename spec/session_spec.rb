@@ -343,6 +343,17 @@ RSpec.describe Prova::Session do
     expect(results.map { |result| result.server_errors.map(&:message) }).to eq([["in the body"], ["in the stream"]])
   end
 
+  it "leaves a stream alone that a test requests without the browser" do
+    live = Class.new(ActionController::Base) do
+      include ActionController::Live
+      def self.name = "LiveController"
+      def show = response.stream.write("a")
+      after_action { response.stream.close }
+    end
+    status, _, body = Timeout.timeout(5) { live.action(:show).call(Rack::MockRequest.env_for("/live")) }
+    expect([status, body.enum_for(:each).to_a.join]).to eq([200, "a"])
+  end
+
   {
     "stranger" => "The app refused the Action Cable connection. If it needs a user, sign in before mount",
     "rejected" => "Action Cable rejected the subscription to GreetingChannel",
@@ -413,6 +424,7 @@ RSpec.describe Prova::Session do
   }.each do |name, (html, selector)|
     it "closes the window that #{name} opens at the end of a test" do
       5.times do
+        run_test { |page| page.expect_popup { page.evaluate("void window.open('/up')") } }
         run_test { session.mount(html).locator(selector).click }
         run_test do |page|
           page.wait_for_timeout(50)
@@ -588,11 +600,14 @@ RSpec.describe Prova::Session do
   it "closes a dialog that no handler answered" do
     opened = Queue.new
     ignore = ->(dialog) { opened << dialog.message }
-    run_test do |page|
-      page.on("dialog", ignore)
-      page.evaluate("void setTimeout(() => confirm('Before the reset?'), 100)")
-      opened.pop
-    end
+    expect do
+      run_test do |page|
+        page.on("dialog", ignore)
+        page.evaluate("void setTimeout(() => confirm('Before the reset?'), 100)")
+        opened.pop
+        sleep 0.1
+      end
+    end.not_to output.to_stderr
     session.page.on("dialog", ignore)
     run_test do |page|
       session.mount("<p>x</p>")
