@@ -174,8 +174,20 @@ end
 </table>
 <p><code>have_text</code> compares the whole text of an element, and <code>have_css</code> compares a CSS property.
 The browser matches a regexp as JavaScript. Prova translates <code>\A</code>, <code>\z</code>, <code>\b</code>, <code>\h</code> and extended regexps, and raises an error for what JavaScript lacks, such as <code>[[:alpha:]]</code>.</p>
-<p><code>page.emulate_media(colorScheme: &quot;dark&quot;)</code> switches to dark mode. Prova undoes this and the size of the page after the test.
-To check a file that the browser downloads, click in the block of <code>expect_download</code>.</p>
+<p><code>page.emulate_media(colorScheme: &quot;dark&quot;)</code> switches to dark mode. Prova undoes this and the size of the page after the test.</p>
+<p>For a touch screen, a language or a time zone, give a group or test <a href="https://playwright.dev/docs/api/class-browser#browser-new-context">options of <code>new_context</code></a>.
+They add to <code>config.context_options</code>.</p>
+<pre><code class="language-ruby">RSpec.describe MenuComponent, context_options: { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } } do
+  it &quot;opens on a tap&quot; do
+    root = mount described_class.new
+    root.get_by_role(&quot;button&quot;, name: &quot;Menu&quot;).tap_point
+    expect(root.get_by_role(&quot;navigation&quot;)).to be_visible
+  end
+end
+</code></pre>
+<p>In a Minitest class, call <code>context_options hasTouch: true, isMobile: true</code>.
+Prova opens a new browser context when the options change, so keep tests with the same options together.</p>
+<p>To check a file that the browser downloads, click in the block of <code>expect_download</code>.</p>
 <pre><code class="language-ruby">download = page.expect_download { root.get_by_role(&quot;link&quot;, name: &quot;Export&quot;).click }
 expect(File.read(download.path)).to include(&quot;Milk&quot;)
 </code></pre>
@@ -434,7 +446,7 @@ PROVA_BROWSER=webkit bin/rails test test/browser
 <h2 id="debug">Debug failures</h2>
 <p>Uncaught JavaScript errors fail the test, and so do errors in Stimulus controllers and Turbo Streams. With a source map, they name the source file instead of the bundle.
 To skip the errors of a script that you cannot change, add a part of the text that the failure shows, such as the URL of the script, to <code>config.ignore_js_errors</code>. Server exceptions propagate with
-their Ruby backtraces, also from Action Cable. Errors in a <code>stream_from</code> block only reach the Rails log. An exception that Rails turns into a 4xx response, such as <code>ActiveRecord::RecordNotFound</code>, does not fail the test. A failed test also names such exceptions and the jobs that did not run, says if Action Cable refused the connection or a subscription or if a Turbo Stream found no element to change, and shows the first errors in the browser console.
+their Ruby backtraces, also from Action Cable. Errors in a <code>stream_from</code> block only reach the Rails log. An exception that Rails turns into a 4xx response, such as <code>ActiveRecord::RecordNotFound</code>, does not fail the test. A failed test also names such exceptions and the jobs that did not run, says if Action Cable refused the connection or a subscription if a Turbo Stream found no element to change or if Stimulus did not connect a controller, and shows the first errors in the browser console.
 A failed expectation in a <code>page.route</code>, <code>page.on</code> or
 <code>page.expose_function</code> handler fails the test. Prova waits up to <code>settle_timeout</code> for handlers that are still running when the test ends. Look in <code>tmp/prova</code> for <code>failure.png</code>, <code>dom.html</code> and
 <code>console.log</code>, which names the file behind each line.

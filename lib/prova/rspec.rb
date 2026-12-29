@@ -36,6 +36,7 @@ RSpec.configure do |config|
 
   # The around hooks of the example run inside this one, before begin_test.
   config.around(:each, type: :browser) do |example|
+    Prova.session.context_options = example.metadata[:context_options]
     Prova.session.track_changes
     example.run
   end

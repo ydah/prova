@@ -165,6 +165,18 @@ module Prova
       )
     end
 
+    # What a test adds to the options of the configuration. A browser only takes them for a new context.
+    def context_options=(options)
+      options = { **config.context_options, **options.to_h }
+      return if options == context_options
+
+      @context_options = options
+      replace_context if @started
+    rescue Playwright::Error
+      stop
+      raise
+    end
+
     # Settings changed from here on are discarded after the test.
     def track_changes
       @testing = true
@@ -231,6 +243,8 @@ module Prova
     end
 
     private
+
+    def context_options = @context_options || config.context_options
 
     def finish(result, failed)
       # A dialog that the test did not answer blocks the page. More can open from here on.
@@ -361,7 +375,7 @@ module Prova
       # Do not render the harness for the user of this test.
       @context.clear_cookies
       @page.viewport_size = config.viewport if @resized
-      @page.emulate_media(media: "null", **MEDIA, **config.context_options.slice(*MEDIA.keys).compact) if @media_changed
+      @page.emulate_media(media: "null", **MEDIA, **context_options.slice(*MEDIA.keys).compact) if @media_changed
       @resized = @media_changed = false
       @server.close_cable { load_harness(@page) }
     end
@@ -424,7 +438,7 @@ module Prova
     end
 
     def open_context
-      @context = @browser.new_context(baseURL: @server.base_url, viewport: config.viewport, **config.context_options)
+      @context = @browser.new_context(baseURL: @server.base_url, viewport: config.viewport, **context_options)
       @context.add_init_script(script: RUNTIME_JS)
       @context.set_default_timeout(config.action_timeout)
       @context.tracing.start(screenshots: true, snapshots: true) if tracing?
@@ -471,7 +485,7 @@ module Prova
       @resized = @media_changed = false
       @loads = 0
       # A reset clears the cookies and storage that came with the context.
-      @context_stale = config.context_options.key?(:storageState)
+      @context_stale = context_options.key?(:storageState)
     end
 
     def replace_context
@@ -609,7 +623,7 @@ module Prova
 
     def mark_resized
       # Firefox does not restore window.screen, and context options can set a size of their own.
-      restorable = config.browser != :firefox && config.viewport && !config.context_options.keys.intersect?(%i[noViewport screen viewport])
+      restorable = config.browser != :firefox && config.viewport && !context_options.keys.intersect?(%i[noViewport screen viewport])
       restorable ? @resized = true : @context_stale = true
     end
 

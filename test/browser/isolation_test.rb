@@ -11,3 +11,11 @@ class IsolationTest < Prova::TestCase
     end
   end
 end
+
+class ContextOptionsTest < Prova::TestCase
+  context_options hasTouch: true
+
+  test "opens the browser context with the options of the class" do
+    assert_equal true, page.evaluate("'ontouchend' in window")
+  end
+end

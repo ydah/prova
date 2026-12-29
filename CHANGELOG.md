@@ -23,7 +23,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Check accessibility with `be_accessible` and `to_be_accessible`, which use axe-core
 - Use `perform_enqueued_jobs` and the other Active Job helpers in browser tests
 - Receive server-sent events from `ActionController::Live`
-- Set the locale, time zone, color scheme and other browser settings with `config.context_options`
+- Set the locale, time zone, color scheme and other browser settings with `config.context_options`, or for one group or test with `context_options`, such as a phone with a touch screen
 - Skip the errors of a script that you cannot change with `config.ignore_js_errors`
 - Use a browser in another container with `PROVA_SERVER_HOST` or `config.server_host`
 - Combine element matchers with `and` and `or` in RSpec

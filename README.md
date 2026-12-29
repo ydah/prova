@@ -132,6 +132,23 @@ In these examples, `root` is the locator that `mount` returns. As in Capybara, a
 The browser matches a regexp as JavaScript. Prova translates `\A`, `\z`, `\b`, `\h` and extended regexps, and raises an error for what JavaScript lacks, such as `[[:alpha:]]`.
 
 `page.emulate_media(colorScheme: "dark")` switches to dark mode. Prova undoes this and the size of the page after the test.
+
+For a touch screen, a language or a time zone, give a group or test [options of `new_context`](https://playwright.dev/docs/api/class-browser#browser-new-context).
+They add to `config.context_options`.
+
+```ruby
+RSpec.describe MenuComponent, context_options: { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } } do
+  it "opens on a tap" do
+    root = mount described_class.new
+    root.get_by_role("button", name: "Menu").tap_point
+    expect(root.get_by_role("navigation")).to be_visible
+  end
+end
+```
+
+In a Minitest class, call `context_options hasTouch: true, isMobile: true`.
+Prova opens a new browser context when the options change, so keep tests with the same options together.
+
 To check a file that the browser downloads, click in the block of `expect_download`.
 
 ```ruby

@@ -1193,6 +1193,29 @@ RSpec.describe Prova::Session do
     end
   end
 
+  it "adds the options of a test to those of the configuration until a test has others" do
+    config.context_options = { locale: "ja-JP" }
+    state = "[navigator.language.slice(0, 2), Intl.DateTimeFormat().resolvedOptions().timeZone === 'Pacific/Auckland', innerWidth]"
+    phone = { timezoneId: "Pacific/Auckland", viewport: { width: 390, height: 844 } }
+    pages = [nil, phone, phone, {}].map do |options|
+      session.context_options = options
+      run_test { |page| expect(page.evaluate(state)).to eq(["ja", *(options.present? ? [true, 390] : [false, 1280])]) }
+      session.page
+    end
+    expect(pages[1]).to equal(pages[2])
+  end
+
+  it "says for each test why the browser does not take its context options" do
+    2.times do
+      expect do
+        session.context_options = { colorScheme: "no such scheme" }
+        run_test { nil }
+      end.to raise_error(Playwright::Error, /colorScheme/)
+    end
+    session.context_options = nil
+    run_test { expect(session.mount("<p>x</p>").inner_text).to eq("x") }
+  end
+
   { "a key" => ->(page) { page.keyboard.down("Shift") }, "a mouse button" => ->(page) { page.mouse.down } }.each do |name, hold|
     it "releases #{name} that a test holds down" do
       run_test { |page| hold.call(page) }
