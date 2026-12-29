@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
+        with:
+          ruby-version: "4.0"
+          bundler: default
+      - name: Verify tag matches gem version
+        run: test "v$(ruby -e 'require_relative "lib/prova/version"; print Prova::VERSION')" = "$GITHUB_REF_NAME"
+      - name: Prepare release notes
+        run: |
+          awk -v tag="$GITHUB_REF_NAME" '/^## / { found = index($0 " ", "## " tag " ") == 1; next } found' \
+            CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"
+      - name: Build with strict gem validation
+        run: gem build --strict prova.gemspec --output "$RUNNER_TEMP/package.gem"
+      - name: Configure RubyGems Trusted Publishing
+        uses: rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a # v2.1.0
+      - name: Publish prova
+        run: gem push "$RUNNER_TEMP/package.gem"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md"

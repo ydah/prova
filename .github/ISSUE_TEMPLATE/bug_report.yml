@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a Prova defect
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include the smallest test and component that reproduce the problem, and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and output
+      description: Include the full command and the failure with its `[prova]` lines. Remove private data.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: Prova 0.2.0; Ruby 4.0.0; Rails 8.1.4; rspec-rails 8.0 or Minitest
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: chromium, firefox or webkit; macOS 26
+    validations:
+      required: true

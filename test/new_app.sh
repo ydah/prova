@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 cd "$root"
-gem build prova.gemspec -o "$work/prova.gem"
+gem build --strict prova.gemspec -o "$work/prova.gem"
 (cd "$work" && gem unpack prova.gem && gem specification prova.gem --ruby > prova/prova.gemspec)
 (cd "$work" && BUNDLE_GEMFILE="$root/Gemfile" bundle exec rails new shop --quiet --skip-bundle --skip-git --skip-docker \
   --skip-kamal --skip-solid --skip-ci --skip-rubocop --skip-brakeman --skip-bundler-audit --skip-system-test --skip-test)
