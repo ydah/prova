@@ -371,7 +371,7 @@ RSpec.describe Prova::Session do
         jar = ActionDispatch::TestRequest.create.cookie_jar
         jar.signed[:name] = name
         page.context.add_cookies([{ name: "name", value: jar[:name], url: session.server.base_url }])
-        session.mount(ApplicationController.render(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %>', layout: false))
+        session.mount(ApplicationController.render(inline: '<%= turbo_stream_from "greeting", channel: GreetingChannel %><p id="greeting"></p>', layout: false))
       end
       expect(result.notes).to eq([note].compact)
     end
@@ -407,6 +407,23 @@ RSpec.describe Prova::Session do
   it "says that the component rendered nothing in a test that fails" do
     results = ["", "<p>a</p>"].map { |html| run_test(failed: true) { session.mount(html) } }
     expect(results.map(&:notes)).to match([[include("render? returns false")], []])
+  end
+
+  it "names a Turbo Stream that found nothing to change" do
+    stream = ->(action, target, html = "") { %(<turbo-stream action="#{action}" #{target}><template>#{html}</template></turbo-stream>) }
+    results = [
+      stream.call("update", 'target="stock_1"', "2") + stream.call("remove", 'targets=".note"'),
+      # Turbo changes these, or they need no element.
+      stream.call("append", 'target="list"', '<li id="new"></li>') + stream.call("update", 'target="new"', "Tea") + stream.call("remove", 'target="old"')
+    ].map do |streams|
+      run_test(failed: true) do
+        session.mount('<ul id="list"><li id="old"></li></ul>')
+        session.render_stream(streams)
+      end
+    end
+    expect(results.map(&:notes)).to eq([
+      ['Turbo Stream update found no element with the id "stock_1"', 'Turbo Stream remove found no element with the selector ".note"'], []
+    ])
   end
 
   it "names the jobs that did not run in a test that fails" do

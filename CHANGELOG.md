@@ -55,6 +55,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 ### Failures
 
 - Show the first errors in the browser console when a test fails. In Chromium and WebKit, they include requests that got a 404
+- Say when a test fails if a Turbo Stream found no element to change, such as for a wrong `target`. Turbo ignores it without an error
 - Name the exception behind a 4xx response, such as `ActiveRecord::RecordNotFound`, when a test fails
 - Show the source file and line of a JavaScript error in a bundle that has a source map, such as one from esbuild
 - Show the file and line of an error in a Stimulus controller on WebKit too
