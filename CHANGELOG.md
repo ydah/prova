@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mount` gives its block to a partial, as in `mount(partial: "shared/card") { "Body" }`
 - `bin/prova` and `prova:install --layout` work in a Rails engine with its app in `test/dummy` or `spec/dummy`
 
 ## v0.3.1 - 2026-12-29

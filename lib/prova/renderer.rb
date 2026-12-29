@@ -29,6 +29,12 @@ module Prova
         return renderable.to_s
       end
 
+      if block && !renderable
+        raise ArgumentError, "mount uses a block only with a component or partial:" unless options.key?(:partial)
+
+        # Rails takes the partial for a block from layout.
+        options = options.except(:partial).merge(layout: options[:partial])
+      end
       view = view_context
       html = renderable ? view.render(renderable, &block) : view.render(**options, &block)
       @contents = view.view_flow.content.except(:layout)

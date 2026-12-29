@@ -18,6 +18,13 @@ RSpec.describe Prova::Renderer do
     expect { renderer.render("and/or") }.not_to output.to_stderr
   end
 
+  it "gives a block to a partial, as <%= render 'card', title: 'x' do %> does" do
+    card = { partial: "todos/card", locals: { title: "x" } }
+    expect(renderer.render(**card) { |number| "<#{number}>" }).to eq("<h2>x</h2>&lt;1&gt;\n")
+    expect(renderer.render(**card) { "<b>y</b>".html_safe }).to eq("<h2>x</h2><b>y</b>\n")
+    expect { renderer.render(inline: "x") { "y" } }.to raise_error(ArgumentError, /block only with a component or partial/)
+  end
+
   it "names the setting to change for a controller of an API-only app" do
     renderer.with_controller_class(stub_const("ApiController", Class.new(ActionController::API))) do
       expect(renderer.render("<p>Hello</p>")).to eq("<p>Hello</p>")
