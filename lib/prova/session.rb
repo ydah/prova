@@ -680,7 +680,7 @@ module Prova
 
       # Do not cause the error again after the test.
       @context_stale = true
-      raise @server.take_errors.last || Error.new("The app answered #{response.status} for #{HARNESS_PATH}. See log/test.log") if response.status >= 500
+      raise harness_error(response.status) if response.status >= 500
 
       raise Error, "The app answered #{response.status} for #{HARNESS_PATH}. If you set config.hosts, add #{server.host.inspect} for the test environment"
     rescue Playwright::Error => e
@@ -689,6 +689,14 @@ module Prova
       raise if @resetting || !config.ws_endpoint
 
       raise Error, "#{e.message}\nIf the browser runs in another container, set PROVA_SERVER_HOST to the address of this one"
+    end
+
+    def harness_error(status)
+      error = @server.take_errors.last
+      return error || Error.new("The app answered #{status} for #{HARNESS_PATH}. See log/test.log") unless error.is_a?(ActionView::MissingTemplate)
+
+      Error.new("The app has no #{[*error.prefixes, error.path].join("/")}. Run bin/rails generate prova:install --layout to create one " \
+                "for tests. For a layout written in Phlex, set config.layout = -> { AppLayout } in config/initializers/prova.rb")
     end
 
     def tracing? = config.trace != :off
