@@ -44,7 +44,7 @@ module Prova
 
       events = Queue.new
       listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/|cassettes/},
-                           only: %r{\A(?:app/|spec/browser/|test/browser/|#{SHARED}|config/|lib/|Gemfile\.lock\z)}) do |*changes|
+                           only: %r{\A(?:(?:(?:spec|test)/dummy/)?app/|spec/browser/|test/browser/|#{SHARED}|config/|lib/|Gemfile\.lock\z)}) do |*changes|
         events << changes.flatten
       end
       listener.start

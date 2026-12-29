@@ -27,7 +27,7 @@ module Prova
       def create_binstub
         create_file "bin/prova", <<~RUBY, skip: true
           #!/usr/bin/env ruby
-          require_relative "../config/boot"
+          require_relative "../#{app_dir}config/boot"
           load Gem.bin_path("prova", "prova")
         RUBY
         chmod "bin/prova", 0o755 if behavior == :invoke
@@ -76,13 +76,13 @@ module Prova
         return unless options[:layout]
 
         # Turbo drops a response whose tracked asset tags differ from those on the page.
-        path = File.join(destination_root, "app/views/layouts/application.html.erb")
+        path = File.join(destination_root, app_dir, "app/views/layouts/application.html.erb")
         tags = File.exist?(path) ? File.readlines(path, chomp: true).map(&:strip).grep(/\A<%= *(?:stylesheet|javascript|vite)_\w+.*%>\z/) : []
         if tags.empty?
           tags = ['<%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>',
                   '<%= respond_to?(:javascript_importmap_tags) ? javascript_importmap_tags : javascript_include_tag("application", defer: true) %>']
         end
-        create_file "app/views/layouts/prova.html.erb", <<~ERB, skip: true
+        create_file "#{app_dir}app/views/layouts/prova.html.erb", <<~ERB, skip: true
           <!doctype html>
           <html>
             <head>
@@ -91,12 +91,17 @@ module Prova
             <body><%= yield %></body>
           </html>
         ERB
-        create_file "config/initializers/prova.rb", <<~RUBY, skip: true
+        create_file "#{app_dir}config/initializers/prova.rb", <<~RUBY, skip: true
           if Rails.env.test?
             Prova.configure { |config| config.layout = "prova" }
           end
         RUBY
       end
+
+      private
+
+      # An engine has its application in a directory of its tests.
+      def app_dir = %w[test/dummy/ spec/dummy/].find { |dir| File.exist?(File.join(destination_root, dir, "config/boot.rb")) }.to_s
     end
   end
 end

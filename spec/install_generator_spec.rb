@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "open3"
 require "rails/generators"
 require "tmpdir"
 
@@ -77,6 +78,25 @@ RSpec.describe "prova:install" do
     generate(behavior: :revoke)
     expect(package.read).to eq('{"devDependencies":{"playwright":"1.0.0"}}')
     expect(@root.join("bin/prova")).not_to exist
+  end
+
+  it "uses the dummy app of an engine" do
+    boot = @root.join("test/dummy/config/boot.rb")
+    boot.dirname.mkpath
+    boot.write("")
+    generate("--layout")
+    expect(@root.join("bin/prova").read).to include('require_relative "../test/dummy/config/boot"')
+    expect(@root.join("test/dummy/app/views/layouts/prova.html.erb")).to exist
+    expect(@root.join("test/dummy/config/initializers/prova.rb")).to exist
+    expect(@root.join("app")).not_to exist
+  end
+
+  it "loads the dummy app of an engine in the command" do
+    environment = @root.join("spec/dummy/config/environment.rb")
+    environment.dirname.mkpath
+    environment.write("abort 'loaded'")
+    output, = Open3.capture2e(RbConfig.ruby, "-rprova", File.expand_path("../exe/prova", __dir__), "watch", chdir: @root.to_s)
+    expect(output).to include("loaded")
   end
 
   it "ignores only what the app does not ignore yet" do

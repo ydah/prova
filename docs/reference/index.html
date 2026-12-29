@@ -62,6 +62,7 @@ bin/rails test test/browser
 and a test-only setting. Keep these tags the same in both layouts, because Turbo
 loads the page again if tags with <code>data-turbo-track</code> differ. Use <code>--skip-install</code>
 to edit <code>package.json</code> without running npm.</p>
+<p>In a Rails engine, run the generator and <code>bin/prova</code> in the directory of the gem. They use the app in <code>test/dummy</code> or <code>spec/dummy</code>.</p>
 <p>Importmap and Propshaft need no build step. With jsbundling-rails and
 cssbundling-rails, run your app's builds before the tests, for example
 <code>npm run build</code> and <code>npm run build:css</code>. Keep the asset builders running in

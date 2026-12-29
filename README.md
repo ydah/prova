@@ -65,6 +65,8 @@ and a test-only setting. Keep these tags the same in both layouts, because Turbo
 loads the page again if tags with `data-turbo-track` differ. Use `--skip-install`
 to edit `package.json` without running npm.
 
+In a Rails engine, run the generator and `bin/prova` in the directory of the gem. They use the app in `test/dummy` or `spec/dummy`.
+
 Importmap and Propshaft need no build step. With jsbundling-rails and
 cssbundling-rails, run your app's builds before the tests, for example
 `npm run build` and `npm run build:css`. Keep the asset builders running in

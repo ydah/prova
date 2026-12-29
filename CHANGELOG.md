@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `bin/prova` and `prova:install --layout` work in a Rails engine with its app in `test/dummy` or `spec/dummy`
+
 ## v0.3.1 - 2026-12-29
 
 - Use a layout written in Phlex with `config.layout = -> { AppLayout }`

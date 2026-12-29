@@ -3,7 +3,9 @@
 
 ENV["RAILS_ENV"] = "test"
 require "prova"
-require File.expand_path("config/environment") if File.file?("config/environment.rb")
+# An engine has its application in one of the other directories.
+environment = Dir["{.,test/dummy,spec/dummy}/config/environment.rb"].first
+require File.expand_path(environment) if environment
 
 server = Prova::BrowserServer.new(Prova.config)
 case ARGV
