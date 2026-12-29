@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Use a layout written in Phlex with `config.layout = -> { AppLayout }`
+
 ## v0.3.0 - 2026-12-29
 
 ### Added

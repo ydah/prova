@@ -559,6 +559,20 @@ RSpec.describe Prova::Session do
     run_test { |page| expect(page.evaluate("sessionStorage.getItem('draft')")).to be_nil }
   end
 
+  it "takes a Phlex layout as a controller does" do
+    phlex_layout = stub_const("PhlexLayout", Class.new(Phlex::HTML) do
+      include Phlex::Rails::Layout
+      def view_template(&) = html { body { main(&) } }
+    end)
+    allow(Prova.config).to receive(:layout).and_return(config.layout = -> { phlex_layout })
+    [{}, { navigate: true }, { navigate: true, layout: ->(_lookup, _formats, _keys) { phlex_layout } }].each do |options|
+      run_test do |page|
+        session.mount("<p>x</p>", **options)
+        expect(page.locator("main > #prova-root > p").inner_text).to eq("x")
+      end
+    end
+  end
+
   it "restores the value and the focus of a field in the layout" do
     allow(Prova.config).to receive(:layout).and_return("search")
     state = "[document.querySelector('#search').value, document.activeElement.id]"

@@ -52,14 +52,14 @@ module Prova
       def show
         # The back button would show an earlier component from the cache.
         no_store
-        render html: helpers.tag.div(Prova::MountRegistry.current&.html_safe, id: "prova-root"), layout: Prova.config.layout
+        render html: helpers.tag.div(Prova::MountRegistry.current&.html_safe, id: "prova-root"), layout: resolve(Prova.config.layout)
       end
 
       def mounted
         entry = Prova::MountRegistry.fetch(request.env["prova.token"])
         return head :not_found unless entry
 
-        render html: helpers.tag.div(entry[:html].html_safe, id: "prova-root"), layout: entry[:layout]
+        render html: helpers.tag.div(entry[:html].html_safe, id: "prova-root"), layout: resolve(entry[:layout])
         # Check it here, because the component can replace the body or leave the page.
         raise Prova::Error, "#prova-root is missing. Check that the layout yields its content" unless response.body.include?('id="prova-root"')
       end
@@ -69,6 +69,11 @@ module Prova
         entry = Prova::MountRegistry.fetch(request.env["prova.token"])
         super.tap { |view| entry&.fetch(:contents)&.each { |name, content| view.view_flow.set(name, content) } }
       end
+
+      private
+
+      # Rails passes arguments to the layout for render, but not to `layout -> { AppLayout }` of a controller, as for Phlex.
+      def resolve(layout) = layout.is_a?(Proc) && layout.arity.zero? ? proc { layout.call } : layout
     end
   end
 end
