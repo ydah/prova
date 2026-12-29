@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.1 - 2026-12-29
 
 - Use a layout written in Phlex with `config.layout = -> { AppLayout }`
 - An app gets advice on the layout if it has no `layouts/application` or if that layout fails, such as without a signed-in user
