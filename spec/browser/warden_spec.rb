@@ -40,6 +40,18 @@ RSpec.describe "Warden" do
     expect(mount(inline: "<%= routes.call %>", locals: { routes: -> { loaded } })).to have_text("true")
   end
 
+  it "loads the routes before it renders the layout for the first time" do
+    loaded = false
+    errors = []
+    allow(Rails.application.routes_reloader).to receive(:execute_unless_loaded) { loaded = true }
+    allow(Prova.config).to receive(:layout).and_return(-> { loaded ? "layouts/application" : raise("no routes") })
+    session = Prova::Session.new(Prova.config)
+    ActiveSupport::Notifications.subscribed(->(event) { errors << event.payload[:exception] }, "process_action.action_controller") { session.start }
+    expect(errors).to eq([nil])
+  ensure
+    session&.stop
+  end
+
   it "renders the layout for the user" do
     login_as Todo.create!(title: "Alice")
     mount("<p>x</p>", navigate: true)

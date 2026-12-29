@@ -282,6 +282,9 @@ end
 Other Warden apps can use `login_as` from `Warden::Test::Helpers`.
 Prova clears cookies after each test.
 
+`mount` does not render the layout again. If the test checks the user in the layout,
+use `mount component, navigate: true` after signing in.
+
 ## Fake requests and time
 
 Call `page.route` before `mount` to answer a request of the browser, and `page.clock` to control its time.
