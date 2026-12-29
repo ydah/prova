@@ -698,7 +698,7 @@ module Prova
 
     def harness_error(status)
       error = @server.take_errors.last
-      @layout_failed = error.is_a?(ActionView::Template::Error) && config.layout == "application"
+      @layout_failed = config.layout == "application" && error.is_a?(ActionView::Template::Error) && error.cause.is_a?(NameError)
       return error || Error.new("The app answered #{status} for #{HARNESS_PATH}. See log/test.log") unless error.is_a?(ActionView::MissingTemplate)
 
       Error.new("The app has no #{[*error.prefixes, error.path].join("/")}. Run bin/rails generate prova:install --layout to create one " \

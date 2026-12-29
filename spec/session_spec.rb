@@ -1498,6 +1498,13 @@ RSpec.describe Prova::Session do
     expect(run_test(failed: true) { session.mount("<p>x</p>") }.notes).to be_empty
   end
 
+  it "does not blame the user for another failure of the layout" do
+    allow_any_instance_of(ActionView::Base).to receive(:stylesheet_link_tag).and_raise("The asset was not found")
+    session.begin_test("test", unit: "file")
+    expect { session.mount("<p>x</p>") }.to raise_error(ActionView::Template::Error, /asset/)
+    expect(session.finish_test(failed: true).notes.grep(/--layout/)).to be_empty
+  end
+
   %i[test context].each do |isolation|
     it "does not leave the state of a test with isolation #{isolation} to the next test" do
       run_test(isolation: isolation) { |page| page.evaluate("() => { window.left = 1 }") }
