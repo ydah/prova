@@ -188,6 +188,7 @@ module Prova
       @thread = Thread.current
       @test_name = name
       @test = Object.new
+      @layout_failed = false
       test_adapter&.then { |adapter| [adapter.enqueued_jobs, adapter.performed_jobs].each(&:clear) }
       if @mounted_early
         warn "[prova] A component mounted outside of a test, such as in before(:all), does not stay on the page. Mount it in each test"
@@ -259,6 +260,10 @@ module Prova
         waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
         result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
         result.notes << "The last mount rendered nothing. A ViewComponent does so if render? returns false" if MountRegistry.current&.blank?
+        if @layout_failed
+          result.notes << "Prova renders layouts/application without your controllers. If it needs a signed-in user or their helpers, " \
+                          "run bin/rails generate prova:install --layout to create a layout for tests"
+        end
         result.artifacts.concat(capture_failure(result.notes))
       end
 
@@ -693,6 +698,7 @@ module Prova
 
     def harness_error(status)
       error = @server.take_errors.last
+      @layout_failed = error.is_a?(ActionView::Template::Error) && config.layout == "application"
       return error || Error.new("The app answered #{status} for #{HARNESS_PATH}. See log/test.log") unless error.is_a?(ActionView::MissingTemplate)
 
       Error.new("The app has no #{[*error.prefixes, error.path].join("/")}. Run bin/rails generate prova:install --layout to create one " \

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Use a layout written in Phlex with `config.layout = -> { AppLayout }`
-- An app without `layouts/application` gets an error that says how to set a layout
+- An app gets advice on the layout if it has no `layouts/application` or if that layout fails, such as without a signed-in user
 
 ## v0.3.0 - 2026-12-29
 
