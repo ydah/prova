@@ -116,6 +116,13 @@ RSpec.describe Prova::Session do
     ActionCable.server.remove_connection(closed)
   end
 
+  it "does not report an error of its own after a test that ends on a page without storage" do
+    results = ["about:blank", "data:text/html,<p>text</p>"].map { |url| run_test { |page| page.goto(url) } }
+    # The error can also arrive during the next test.
+    results << run_test { sleep 0.1 }
+    expect(results.flat_map(&:js_errors)).to eq([])
+  end
+
   it "leaves a pending sign-in for the first test" do
     Warden.on_next_request { nil }
     session.start
