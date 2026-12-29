@@ -217,7 +217,11 @@ mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 <p><code>mount_preview</code> leaves out the layout of the preview, because the page already has
 one. It also takes <code>navigate: true</code> and <code>layout</code>.</p>
 <p>This file checks every preview for render errors, JavaScript errors and accessibility violations.
-The accessibility check needs axe-core:</p>
+The accessibility check needs axe-core. ViewComponent only finds previews in <code>test/components/previews</code>
+by itself. If yours are in <code>spec</code>, add the directory, or the file has no examples and passes:</p>
+<pre><code class="language-ruby"># config/application.rb
+config.view_component.previews.paths &lt;&lt; Rails.root.join(&quot;spec/components/previews&quot;).to_s
+</code></pre>
 <pre><code class="language-ruby"># spec/browser/previews_spec.rb
 require &quot;rails_helper&quot;
 
