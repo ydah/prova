@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Warn when the page does not load an image of the app, unless the component replaces it
-
 ## v0.2.0 - 2026-12-29
 
 ### Upgrade from v0.1.0
@@ -75,6 +71,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Say why stimulus-loading could not load a controller
 - Name the style sheets, scripts and imported modules that the page does not load, such as those on an `asset_host`
 - Warn when a Turbo Frame in a mounted component does not load
+- Warn when the page does not load an image of the app, unless the component replaces it
 - Warn once per run when `window.Stimulus` is missing
 - Warn when Turbo drops the response to a form because `config.layout` has other `data-turbo-track` tags
 - Warn about a component mounted outside of a test, such as in `before(:all)`
