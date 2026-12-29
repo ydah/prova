@@ -62,3 +62,27 @@ jobs:
           name: prova-${{ matrix.ruby }}-${{ matrix.rails }}-${{ matrix.browser }}
           path: tmp/prova/
           if-no-files-found: ignore
+
+  # The test environment that Rails generates differs from the one in spec/dummy.
+  new-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    name: New Rails app
+    env:
+      PROVA_BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          cache-version: '8.1'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --only-shell chromium
+      - run: bash test/new_app.sh
