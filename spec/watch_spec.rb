@@ -41,6 +41,14 @@ RSpec.describe Prova::Watch do
     end
   end
 
+  it "matches tests that leave out the suffix of the component" do
+    short = "spec/browser/counter_spec.rb"
+    File.write(short, "")
+    %w[app/components/counter_component.html.erb app/components/counter.rb app/javascript/controllers/counter_controller.js].each do |file|
+      expect(watch.targets([file])).to contain_exactly(short, counter, mini), file
+    end
+  end
+
   it "runs everything if any edit has no match" do
     ["app/views/shared/_row.html.erb", "app/components/row_component.rb", "app/controllers/counter_controller.rb"].each do |file|
       expect(watch.targets([counter, file])).to contain_exactly(counter, mini, other), file

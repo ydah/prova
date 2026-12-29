@@ -140,6 +140,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 ### Watch mode
 
 - Watch only the given files or directories, such as `prova watch spec/browser/todos`
+- Match an edit of `product_component` with `product_spec.rb` in watch mode too, instead of running everything
 - Rerun browser tests in watch mode after edits to helpers, factories and fixtures in `spec` and `test`
 - Rerun once for file changes saved during a watch run, and fix its line breaks in a terminal
 - Report a test process that dies during a watch run, instead of waiting without a message

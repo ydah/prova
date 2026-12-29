@@ -28,8 +28,8 @@ module Prova
         next [] if all.include?(path)
         return tests unless path.start_with?("app/components/", "app/javascript/")
 
-        stem = File.basename(path).split(".").first.sub(/_controller\z/, "_component")
-        matches = tests.select { |test| test.end_with?("/#{stem}_spec.rb", "/#{stem}_test.rb") }
+        name = File.basename(path).split(".").first.sub(/_(?:component|controller)\z/, "")
+        matches = tests.select { |test| test.match?(%r{/#{Regexp.escape(name)}(?:_component)?_(?:spec|test)\.rb\z}) }
         return tests if matches.empty?
 
         matches
