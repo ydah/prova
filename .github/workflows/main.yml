@@ -80,7 +80,8 @@ jobs:
           persist-credentials: false
       - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
         with:
-          ruby-version: '3.4'
+          # As in release.yml. An earlier RubyGems is stricter about the version ranges of the gemspec.
+          ruby-version: '4.0'
           bundler-cache: true
           cache-version: '8.1'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
