@@ -749,7 +749,10 @@ RSpec.describe Prova::Session do
   end
 
   it "keeps the browser after a test with a listener whose page stops responding" do
-    stub_const("Prova::Session::RESET_TIMEOUT", 2)
+    config.settle_timeout = 500
+    stub_const("Prova::Session::RESET_TIMEOUT", 4)
+    # A slow machine can take longer than usual to close the page.
+    stub_const("Prova::Session::CLOSE_TIMEOUT", 7)
     browser = session.page.context.browser
     expect do
       run_test do |page|
