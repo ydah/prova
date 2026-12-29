@@ -67,6 +67,11 @@ to edit <code>package.json</code> without running npm.</p>
 cssbundling-rails, run your app's builds before the tests, for example
 <code>npm run build</code> and <code>npm run build:css</code>. Keep the asset builders running in
 watch mode while editing bundled JavaScript or CSS.</p>
+<p>With tailwindcss-rails, <code>bin/rails test</code> and <code>bin/rails spec</code> build the styles
+if you run all tests. Run <code>bin/rails tailwindcss:build</code> before you run single
+files or <code>bundle exec rspec</code>. With vite_rails, the first test builds the assets.
+Add <code>build: { sourcemap: true }</code> to the Vite config, so that JavaScript errors
+name your source files.</p>
 <h3>Start with the generated example</h3>
 <p>The generator creates a test for a plain HTML button. Run that first to check the browser setup before introducing a component.</p>
 <ul>

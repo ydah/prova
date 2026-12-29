@@ -72,6 +72,12 @@ cssbundling-rails, run your app's builds before the tests, for example
 `npm run build` and `npm run build:css`. Keep the asset builders running in
 watch mode while editing bundled JavaScript or CSS.
 
+With tailwindcss-rails, `bin/rails test` and `bin/rails spec` build the styles
+if you run all tests. Run `bin/rails tailwindcss:build` before you run single
+files or `bundle exec rspec`. With vite_rails, the first test builds the assets.
+Add `build: { sourcemap: true }` to the Vite config, so that JavaScript errors
+name your source files.
+
 ## RSpec
 
 The examples below use the [counter component](spec/dummy/app/components/counter_component.html.erb)
