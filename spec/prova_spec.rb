@@ -47,6 +47,16 @@ RSpec.describe Prova do
     original.each { |name, value| ENV[name] = value }
   end
 
+  it "documents the same on the website as in the README" do
+    words = ->(text) { CGI.unescapeHTML(text).gsub(/\W+/, "") }
+    page = File.read(File.expand_path("../docs/reference/index.html", __dir__))
+    website = words.(page.gsub(/<[^>]+>/, ""))
+    guide = File.read(File.expand_path("../README.md", __dir__))[/^## Install in a Rails app$.*(?=^## Develop Prova$)/m]
+    blocks = guide.gsub(/\]\([^)]*\)/, "]").split(/^```\w*$|\n{2,}|\n(?=[-|] ?)/)
+    expect(blocks.reject { |block| website.include?(words.(block)) }).to eq([])
+    expect(page[/The examples use Prova (\d+(?:\.\d+)+)/, 1]).to eq(Prova::VERSION)
+  end
+
   it "prints the timings at shutdown on request" do
     script = <<~RUBY
       require "prova"
