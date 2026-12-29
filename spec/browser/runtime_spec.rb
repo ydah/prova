@@ -45,6 +45,26 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { mount "<p>after</p>" }.not_to output.to_stderr
   end
 
+  it "names an image of the app that did not load" do
+    expect do
+      mount '<img src="/missing.png" alt="Milk">'
+      page.wait_for_function("document.querySelector('img').complete")
+      page.evaluate("new Promise((resolve) => setTimeout(resolve, 20))")
+    end.to output(%r{\A\[prova\] The page did not load http://\S+/missing\.png\n\z}).to_stderr
+  end
+
+  it "does not warn about an image that the component replaces, or one from another site" do
+    page.route("https://example.com/**", ->(route, _) { route.abort })
+    expect do
+      mount <<~HTML
+        <img src="/missing.jpg" alt="Milk" onerror="this.onerror = null; this.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='">
+        <img src="https://example.com/a.png" alt="Tea">
+      HTML
+      page.wait_for_function("[...document.images].every((image) => image.complete) && document.images[0].src.startsWith('data:')")
+      page.evaluate("new Promise((resolve) => setTimeout(resolve, 20))")
+    end.not_to output.to_stderr
+  end
+
   it "names only the first of many files that did not load" do
     page.evaluate(<<~JS)
       () => Promise.all([1, 2, 3, 4, 5].map((number) => new Promise((resolve) => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Warn when the page does not load an image of the app, unless the component replaces it
+
 ## v0.2.0 - 2026-12-29
 
 ### Upgrade from v0.1.0

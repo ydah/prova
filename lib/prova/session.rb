@@ -44,7 +44,7 @@ module Prova
     ROOT = "#prova-root"
     RUNTIME_JS = File.read(File.expand_path("runtime.js", __dir__))
     # Console messages about a problem that affects every test. The second is from stimulus-loading.
-    APP_WARNINGS = /\A(\[prova\] Turbo dropped|Failed to (register|autoload) controller: )/
+    APP_WARNINGS = /\A(\[prova\] (?:Turbo dropped|The page did not load)|Failed to (register|autoload) controller: )/
     # innerHTML leaves out shadow roots.
     DOM_JS = <<~JS
       () => {
