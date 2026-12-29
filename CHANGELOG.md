@@ -37,7 +37,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 ### Changed
 
 - Screenshots wait for the images in the element to load
-- A failed test also shows the first errors in the browser console, the exception behind a 4xx response, the jobs that did not run, a refused Action Cable connection or subscription, and a Turbo Stream that found no element to change. It saves the browser console as `console.log`
+- A failed test also shows the first errors in the browser console, the exception behind a 4xx response, the jobs that did not run, a refused Action Cable connection or subscription, a Turbo Stream that found no element to change, and a Stimulus controller that did not connect. It saves the browser console as `console.log`
 - JavaScript errors show a stack trace and, with a source map, the source file and line
 - RSpec backtraces leave out the lines of the Playwright client, Rack and Puma. `rspec -b` shows them
 - Prova warns about a Turbo Frame, style sheet, script, imported module or image of the app that does not load

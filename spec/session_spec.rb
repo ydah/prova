@@ -426,6 +426,16 @@ RSpec.describe Prova::Session do
     ])
   end
 
+  it "names the Stimulus controllers that a failing test did not connect" do
+    results = { "disclosure" => 5_000, "disclosrue" => 100 }.map do |name, timeout|
+      config.settle_timeout = timeout
+      run_test(failed: true) { session.mount(%(<p data-controller="#{name}"></p>) * 2) }
+    end
+    expect(results.map(&:notes)).to eq([
+      [], ['Stimulus connected no controller named "disclosrue". Check the name in the HTML and that the app registers it']
+    ])
+  end
+
   it "names the jobs that did not run in a test that fails" do
     job = stub_const("NotifyJob", Class.new(ActiveJob::Base) { def perform = nil })
     results = [true, false].map { |failed| run_test(failed: failed) { job.perform_later } } << run_test(failed: true) { nil }
