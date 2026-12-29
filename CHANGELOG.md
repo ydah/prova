@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.0 - 2026-12-29
+
+### Added
+
+- Set browser options for one group or test with `context_options`, such as a phone with a touch screen
+- A failed test names a Stimulus controller that did not connect
+
+### Fixed
+
+- A component stays on the page until its `requestIdleCallback` callbacks ran, also on a busy page
+
 ## v0.2.0 - 2026-12-29
 
 ### Upgrade from v0.1.0
@@ -23,7 +34,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Check accessibility with `be_accessible` and `to_be_accessible`, which use axe-core
 - Use `perform_enqueued_jobs` and the other Active Job helpers in browser tests
 - Receive server-sent events from `ActionController::Live`
-- Set the locale, time zone, color scheme and other browser settings with `config.context_options`, or for one group or test with `context_options`, such as a phone with a touch screen
+- Set the locale, time zone, color scheme and other browser settings with `config.context_options`
 - Skip the errors of a script that you cannot change with `config.ignore_js_errors`
 - Use a browser in another container with `PROVA_SERVER_HOST` or `config.server_host`
 - Combine element matchers with `and` and `or` in RSpec
@@ -37,7 +48,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 ### Changed
 
 - Screenshots wait for the images in the element to load
-- A failed test also shows the first errors in the browser console, the exception behind a 4xx response, the jobs that did not run, a refused Action Cable connection or subscription, a Turbo Stream that found no element to change, and a Stimulus controller that did not connect. It saves the browser console as `console.log`
+- A failed test also shows the first errors in the browser console, the exception behind a 4xx response, the jobs that did not run, a refused Action Cable connection or subscription, and a Turbo Stream that found no element to change. It saves the browser console as `console.log`
 - JavaScript errors show a stack trace and, with a source map, the source file and line
 - RSpec backtraces leave out the lines of the Playwright client, Rack and Puma. `rspec -b` shows them
 - Prova warns about a Turbo Frame, style sheet, script, imported module or image of the app that does not load
