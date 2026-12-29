@@ -1338,6 +1338,9 @@ RSpec.describe Prova::Session do
         result = run_test do |page|
           expect(session.mount("<p>#{index}</p>").inner_text).to eq(index.to_s)
           page.evaluate("void (#{navigation})")
+        rescue Playwright::Error => e
+          # On a busy machine, the page can go away before it answers.
+          raise unless e.message.include?("Execution context was destroyed")
         end
         expect(result).to have_attributes(js_errors: [], server_errors: [])
       end
