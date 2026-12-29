@@ -71,7 +71,7 @@ RSpec.describe "Browser runtime", isolation: :context do
 
   it "warns about a Turbo Frame that does not load" do
     expect { mount '<turbo-frame id="missing" src="/nope"></turbo-frame>' }
-      .to output(%r{Turbo Frame "missing" did not load /nope}).to_stderr
+      .to output(%r{Turbo Frame "missing" did not load http://\S+/nope\. Turbo replaced the component with the error page$}).to_stderr
     expect { mount '<turbo-frame id="todos" src="/todos"></turbo-frame>' }.not_to output.to_stderr
   end
 

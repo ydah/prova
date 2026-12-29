@@ -49,6 +49,11 @@ module Prova
       app.middleware.use Prova::Middleware if Rails.env.test?
     end
 
+    # Rails calls this before it shows an exception as a 4xx page.
+    initializer "prova.exceptions" do
+      ActionDispatch::DebugExceptions.register_interceptor { |request, error| request.set_header("prova.exception", error) } if Rails.env.test?
+    end
+
     initializer "prova.action_controller" do
       ActiveSupport.on_load(:action_controller_base) { ActionController::Live.prepend(LiveStreams) } if Rails.env.test?
     end

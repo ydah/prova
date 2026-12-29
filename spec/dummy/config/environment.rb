@@ -22,6 +22,8 @@ class DummyApplication < Rails::Application
   config.load_defaults 8.0
   config.eager_load = false
   config.secret_key_base = "dummy-test-secret"
+  # As in the test environment that Rails generates.
+  config.consider_all_requests_local = true
   config.action_dispatch.show_exceptions = :rescuable
   config.action_controller.allow_forgery_protection = false
   config.hosts.clear

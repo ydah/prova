@@ -38,7 +38,7 @@ module Prova
           headers = headers.merge("cache-control" => "no-cache")
         end
         # Rails turned the exception into a response, such as a 404. Firefox does not even log that, but asks for an icon.
-        if (error = env["action_dispatch.exception"]) && env["ORIGINAL_FULLPATH"] != "/favicon.ico"
+        if (error = env["prova.exception"]) && env["ORIGINAL_FULLPATH"] != "/favicon.ico"
           refusal = "#{env["REQUEST_METHOD"]} #{env["ORIGINAL_FULLPATH"]} answered #{status}: #{error.class} (#{error.message.lines.first&.chomp})"
           @mutex.synchronize { @refusals |= [refusal] }
         end

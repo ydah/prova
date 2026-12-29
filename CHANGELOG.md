@@ -122,6 +122,7 @@ These changes can make a test fail that passed before, or change a screenshot.
 - Let code that waits for a response, `requestAnimationFrame`, `requestIdleCallback`, `setTimeout` without a delay or `document.startViewTransition` finish before the component goes away. A test that ended right after a click failed with an error such as `Cannot set properties of null`
 - Leave the full screen, and end a view transition, before the next test
 - Keep the sign-in of a test if the browser did not start in the test before it
+- Warn about a Turbo Frame that got an error page of Rails. Turbo replaces the component with that page, and Prova did not say why
 - Notice that Turbo is about to load another page when a test ends. In WebKit, that page could replace the component of the next test
 - Stop a navigation started at the end of a test, or a request that Prova interrupts, from failing it or the next one
 
