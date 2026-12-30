@@ -170,6 +170,9 @@ expect(File.read(download.path)).to include("Milk")
 trusted HTML. It replaces the contents of `#prova-root`. Scripts in the HTML
 can run. Use `page` for the underlying Playwright page.
 
+If a test calls `mount` again, timers and listeners of the first component keep
+running, unless the component stops them itself.
+
 ```ruby
 mount(DisclosureComponent.new(summary: "Details")) { "Body" }
 mount(partial: "todos/todo", locals: { todo: todo })

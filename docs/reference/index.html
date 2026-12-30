@@ -201,6 +201,8 @@ expect(File.read(download.path)).to include(&quot;Milk&quot;)
 <p><code>mount</code> accepts ViewComponent and Phlex objects, partials, inline ERB and
 trusted HTML. It replaces the contents of <code>#prova-root</code>. Scripts in the HTML
 can run. Use <code>page</code> for the underlying Playwright page.</p>
+<p>If a test calls <code>mount</code> again, timers and listeners of the first component keep
+running, unless the component stops them itself.</p>
 <pre><code class="language-ruby">mount(DisclosureComponent.new(summary: &quot;Details&quot;)) { &quot;Body&quot; }
 mount(partial: &quot;todos/todo&quot;, locals: { todo: todo })
 mount(partial: &quot;shared/card&quot;, locals: { title: &quot;Tea&quot; }) { &quot;Body&quot; }
