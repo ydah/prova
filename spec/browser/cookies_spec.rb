@@ -56,6 +56,8 @@ RSpec.describe "Cookies" do
   it "reads cookies that the page changed while rendering the next component" do
     cookies["first"] = "1"
     page.evaluate("document.cookie = 'first=; max-age=0; path=/'; document.cookie = 'second=2; path=/'")
+    # WebKit can take a few milliseconds to share a cookie of the page.
+    100.times { sleep 0.01 unless cookies["second"] }
     expect(mount(inline: "<%= [cookies[:first], request.cookies['second']].inspect %>")).to have_text('[nil, "2"]')
   end
 
