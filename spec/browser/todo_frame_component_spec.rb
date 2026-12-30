@@ -36,4 +36,19 @@ RSpec.describe TodoFrameComponent do
 
     expect(frame.get_by_text("追加された行")).to be_visible
   end
+
+  it "applies the Turbo Stream view of a controller" do
+    frame = mount described_class.new
+    todo = Todo.create!(title: "Milk")
+    render_turbo_stream(template: "todos/create", assigns: { todo: todo })
+    expect(frame.locator("#todo_#{todo.id}")).to have_text("Milk")
+    render_turbo_stream(inline: "<%= turbo_stream.remove todo %>", locals: { todo: todo })
+    expect(frame.locator("#todo_#{todo.id}")).to have_count(0)
+  end
+
+  it "does not accept a stream without an action" do
+    expect { render_turbo_stream(partial: "todos/todo", locals: { todo: Todo.create!(title: "Milk") }) }
+      .to raise_error(ArgumentError, /found no <turbo-stream> in "<li/)
+    expect { render_turbo_stream("") }.not_to raise_error
+  end
 end

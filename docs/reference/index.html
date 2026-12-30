@@ -209,6 +209,7 @@ mount(inline: &quot;&lt;%= render CounterComponent.new %&gt;&quot;)
 mount '&lt;div data-controller=&quot;clock&quot;&gt;&lt;/div&gt;'
 mount CounterComponent.new, navigate: true
 render_turbo_stream '&lt;turbo-stream action=&quot;remove&quot; target=&quot;todo_1&quot;&gt;&lt;/turbo-stream&gt;'
+render_turbo_stream(template: &quot;todos/create&quot;, assigns: { todo: todo }) # create.turbo_stream.erb
 </code></pre>
 <p><code>navigate: true</code> loads a full page for code that runs on initial page load.
 Its layout also receives what the view passes to <code>content_for</code>, such as a title.
@@ -281,8 +282,8 @@ end
 <td>Render a ViewComponent preview in the harness, without the layout of the preview.</td>
 </tr>
 <tr>
-<td><code>render_turbo_stream(html)</code></td>
-<td>Apply a Turbo Stream to the mounted page.</td>
+<td><code>render_turbo_stream(html_or_options)</code></td>
+<td>Apply a Turbo Stream to the mounted page, from HTML or a view.</td>
 </tr>
 <tr>
 <td><code>page</code></td>

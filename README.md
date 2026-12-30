@@ -179,6 +179,7 @@ mount(inline: "<%= render CounterComponent.new %>")
 mount '<div data-controller="clock"></div>'
 mount CounterComponent.new, navigate: true
 render_turbo_stream '<turbo-stream action="remove" target="todo_1"></turbo-stream>'
+render_turbo_stream(template: "todos/create", assigns: { todo: todo }) # create.turbo_stream.erb
 ```
 
 `navigate: true` loads a full page for code that runs on initial page load.

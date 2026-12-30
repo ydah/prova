@@ -18,7 +18,15 @@ module Prova
       Prova.session.mount(html, navigate: navigate, layout: layout, contents: prova_renderer.contents)
     end
 
-    def render_turbo_stream(html) = Prova.session.render_stream(html.to_s)
+    # Takes HTML, or what mount takes, to test a view such as create.turbo_stream.erb.
+    def render_turbo_stream(renderable = nil, **options)
+      prova_load_browser_state
+      options = { formats: %i[turbo_stream html], **options } if options.any?
+      html = prova_renderer.render(renderable, **options)
+      raise ArgumentError, "render_turbo_stream found no <turbo-stream> in #{html.truncate(200).inspect}" unless html.blank? || html.include?("<turbo-stream")
+
+      Prova.session.render_stream(html)
+    end
 
     def expect_element(target, timeout: nil)
       ElementExpectation.new(target, timeout || Prova.config.expect_timeout, self)
