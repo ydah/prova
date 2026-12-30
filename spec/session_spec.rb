@@ -520,8 +520,11 @@ RSpec.describe Prova::Session do
   end
 
   it "leaves the full screen" do
-    run_test { |page| page.evaluate("document.documentElement.requestFullscreen()") }
-    run_test { |page| expect(page.evaluate("[!!document.fullscreenElement, innerWidth]")).to eq([false, 1280]) }
+    # Firefox kept the size of the screen in about one of six tests.
+    5.times do
+      run_test { |page| page.evaluate("document.documentElement.requestFullscreen()") }
+      run_test { |page| expect(page.evaluate("[!!document.fullscreenElement, innerWidth]")).to eq([false, 1280]) }
+    end
   end
 
   it "keeps the context after a click that opens no window" do
