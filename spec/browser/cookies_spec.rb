@@ -53,11 +53,13 @@ RSpec.describe "Cookies" do
     expect(mount(inline: "<%= cookies[:other].inspect %>")).to have_text("nil")
   end
 
+  # WebKit can take a few milliseconds to share a cookie of the page.
+  def wait_for_cookie(name) = 100.times { cookies[name] ? break : sleep(0.01) }
+
   it "reads cookies that the page changed while rendering the next component" do
     cookies["first"] = "1"
     page.evaluate("document.cookie = 'first=; max-age=0; path=/'; document.cookie = 'second=2; path=/'")
-    # WebKit can take a few milliseconds to share a cookie of the page.
-    100.times { sleep 0.01 unless cookies["second"] }
+    wait_for_cookie("second")
     expect(mount(inline: "<%= [cookies[:first], request.cookies['second']].inspect %>")).to have_text('[nil, "2"]')
   end
 
@@ -80,6 +82,7 @@ RSpec.describe "Cookies" do
   it "reads and deletes cookies" do
     cookies[:theme] = "dark mode"
     page.evaluate("document.cookie = 'from_page=a%20b'")
+    wait_for_cookie("from_page")
     expect([cookies[:theme], cookies["from_page"]]).to eq(["dark mode", "a b"])
     cookies.delete(:theme)
     expect(cookies[:theme]).to be_nil
