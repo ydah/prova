@@ -46,7 +46,9 @@ module Prova
 
     def with_controller_class(...) = prova_renderer.with_controller_class(...)
     def with_request_url(...) = prova_renderer.with_request_url(...)
-    def with_variant(...) = prova_renderer.with_variant(...)
+
+    # Rails finds the view of a variant only by a symbol.
+    def with_variant(*variants, &) = prova_renderer.with_variant(*variants.flatten.map(&:to_sym), &)
 
     private
 

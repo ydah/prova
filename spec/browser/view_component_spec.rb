@@ -42,6 +42,12 @@ RSpec.describe "ViewComponent helpers" do
     expect { mount_preview(:with_start, from: CounterComponentPreview) { "text" } }.to raise_error(ArgumentError, /block/)
   end
 
+  it "takes the name of a variant as a string or in an array" do
+    [["phone"], [[:phone]], [:phone]].each do |variants|
+      with_variant(*variants) { expect(mount(inline: "<%= lookup_context.variants.inspect %>")).to have_text("[:phone]") }
+    end
+  end
+
   it "names a parameter that the preview does not take" do
     expect { mount_preview(:with_start, from: CounterComponentPreview, params: { "start" => 7, first: 7 }) }
       .to raise_error(ArgumentError, "CounterComponentPreview#with_start does not take first")

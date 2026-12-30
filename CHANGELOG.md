@@ -6,6 +6,7 @@
 - `mount_preview` fails if `params` has a name that the preview does not take
 - `cookies[:name] =` fails if it gets a hash with options, whose text became the value
 - Timeouts in the configuration and in expectations can be durations, such as `5.seconds`
+- `with_variant` takes a string, such as `with_variant("phone")`, which rendered the view without the variant
 - `mount` gives its block to a partial, as in `mount(partial: "shared/card") { "Body" }`
 - `bin/prova` and `prova:install --layout` work in a Rails engine with its app in `test/dummy` or `spec/dummy`
 
