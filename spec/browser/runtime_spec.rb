@@ -11,14 +11,8 @@ RSpec.describe "Browser runtime", isolation: :context do
 
   it "names a file that a module imports and that did not load" do
     page.route("**/outer.js", ->(route, _) { route.fulfill(contentType: "text/javascript", body: 'import "./typo.js"') })
-    failed = "new Promise(done => addEventListener('error', () => setTimeout(done), { once: true, capture: true }))"
-    page.evaluate("window.failed = #{failed}; undefined")
-    warning = %r{\A\[prova\] The page did not load http://\S+/typo\.js\n\z}
-    expect do
-      mount '<script type="module">import "/outer.js"</script>'
-      page.evaluate("window.failed")
-      mount "<p>after</p>"
-    end.to output(warning).to_stderr
+    expect { until_warning { mount '<script type="module">import "/outer.js"</script>' } }
+      .to output(%r{\A\[prova\] The page did not load http://\S+/typo\.js\n\z}).to_stderr
   end
 
   it "names a missing file that keeps a Stimulus controller from connecting" do
@@ -30,19 +24,20 @@ RSpec.describe "Browser runtime", isolation: :context do
       .to output(%r{waiting for stimulus:late\. The page did not load http://\S+/typo\.js$}).to_stderr
   end
 
-  it "names the style sheets and scripts that did not load, once" do
-    fail_to_load = <<~JS
-      () => new Promise((resolve) => {
-        const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/missing.css" });
-        link.onerror = () => resolve(null);
-        document.head.append(link);
-      })
-    JS
-    mount "<p>before</p>"
-    page.evaluate(fail_to_load)
-    expect { mount "<p>after</p>" }.to output(%r{\A\[prova\] The page did not load http://\S+/missing\.css\n\z}).to_stderr
-    page.evaluate(fail_to_load)
-    expect { mount "<p>after</p>" }.not_to output.to_stderr
+  it "names the style sheets and scripts of a component that did not load, once" do
+    { "missing.css" => '<link rel="stylesheet" href="/missing.css">', "missing.js" => '<script src="/missing.js"></script>' }.each do |file, html|
+      expect { until_warning { mount html } }.to output(%r{\A\[prova\] The page did not load http://\S+/#{file}\n\z}).to_stderr
+      expect { until_warning { mount html } }.not_to output.to_stderr
+    end
+  end
+
+  it "does not warn about files that the page was still loading when it left" do
+    page.route("**/slow.*", ->(route, _) {})
+    expect do
+      mount '<script src="/slow.js"></script><link rel="stylesheet" href="/slow.css"><script type="module">import "/slow.mjs"</script>'
+      page.goto("/up")
+      page.wait_for_timeout(50)
+    end.not_to output.to_stderr
   end
 
   it "names an image of the app that did not load" do
@@ -66,14 +61,14 @@ RSpec.describe "Browser runtime", isolation: :context do
   end
 
   it "names only the first of many files that did not load" do
-    page.evaluate(<<~JS)
-      () => Promise.all([1, 2, 3, 4, 5].map((number) => new Promise((resolve) => {
-        const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `/missing${number}.css` });
-        link.onerror = () => resolve(null);
-        document.head.append(link);
-      })))
-    JS
-    expect { mount "<p>after</p>" }.to output(/ load (\S+missing\d\.css(, | )){3}and 2 more$/).to_stderr
+    fail_together = "[1, 2, 3, 4, 5].forEach(number => document.head.append(Object.assign(document.createElement('script'), { src: `blob:missing${number}` })))"
+    expect { until_warning { page.evaluate(fail_together) } }.to output(/ load (\S+missing\d(, | )){3}and 2 more$/).to_stderr
+  end
+
+  def until_warning(&)
+    page.expect_console_message(predicate: ->(message) { message.text.include?("did not load") }, &)
+    # Prova has handled the message when the browser answers the next command.
+    page.evaluate("1")
   end
 
   it "warns once when it cannot check Stimulus connections" do
