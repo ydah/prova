@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.1 - 2026-12-30
 
 - `mount_preview` takes previews that inherit from `Lookbook::Preview`, such as those of Phlex components and partials
 - A script or style sheet of a component that does not load is named in its own test. The warning came with the next test or not at all
