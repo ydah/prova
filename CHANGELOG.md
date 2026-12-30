@@ -4,7 +4,7 @@
 
 - `mount_preview` takes previews that inherit from `Lookbook::Preview`, such as those of Phlex components and partials
 - A script or style sheet of a component that does not load is named in its own test. The warning came with the next test or not at all
-- In Firefox, a test after one that used the full screen could start with the size of the screen instead of `config.viewport`
+- In Firefox, a test could start with a window of another size than `config.viewport`, after a test that used the full screen or on a slow computer
 - `window.name` does not reach the next test
 
 ## v0.4.0 - 2026-12-30

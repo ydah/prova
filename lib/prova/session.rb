@@ -683,7 +683,7 @@ module Prova
       @context_stale = true if @loads >= LOADS_PER_CONTEXT && config.browser == :chromium
       response = page.goto(HARNESS_PATH)
       raise Error, "The app redirected to #{response.url} instead of showing #{HARNESS_PATH}" unless response.url.end_with?(HARNESS_PATH)
-      return if response.status < 400
+      return wait_for_size(page) if response.status < 400
 
       # Do not cause the error again after the test.
       @context_stale = true
@@ -696,6 +696,13 @@ module Prova
       raise if @resetting || !config.ws_endpoint
 
       raise Error, "#{e.message}\nIf the browser runs in another container, set PROVA_SERVER_HOST to the address of this one"
+    end
+
+    # Firefox gives a window its size a moment after it opens, or after the full screen. On a slow computer, a test can start first.
+    def wait_for_size(page)
+      return unless config.browser == :firefox && (size = page.viewport_size)
+
+      50.times { page.evaluate("[innerWidth, innerHeight]") == size.values_at(:width, :height) ? break : sleep(0.01) }
     end
 
     def harness_error(status)
