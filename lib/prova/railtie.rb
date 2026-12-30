@@ -18,7 +18,7 @@ module Prova
   module ChannelErrors
     def unsubscribe_from_channel
       super
-    rescue StandardError, ScriptError => e
+    rescue Exception => e
       Prova.record_server_error(e)
       raise
     end
@@ -63,7 +63,7 @@ module Prova
     initializer "prova.action_cable" do
       if Rails.env.test?
         ActiveSupport.on_load(:action_cable_connection) do
-          rescue_from(StandardError, ScriptError) do |error|
+          rescue_from(Exception) do |error|
             own = error.backtrace.first.include?("action_cable/connection/subscriptions.rb")
             Prova.record_server_error(error) unless own
           end

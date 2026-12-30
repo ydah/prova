@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A test fails if the app makes a request that WebMock does not allow, or calls a mock in a way that it does not expect. It passed if only the server noticed
 - `render_turbo_stream` takes a view, such as `template: "todos/create"`, and fails if there is no `<turbo-stream>`
 - `mount_preview` fails if `params` has a name that the preview does not take
 - `cookies[:name] =` fails if it gets a hash with options, whose text became the value

@@ -404,7 +404,7 @@ module Prova
       # Devise defines the helpers of the layout with the routes.
       Rails.application.reload_routes_unless_loaded
       Rack::MockRequest.new(Rails.application).get("#{@server.base_url}#{HARNESS_PATH}")
-    rescue StandardError, ScriptError
+    rescue Exception
       # The browser requests the same page next and reports the error.
     end
 

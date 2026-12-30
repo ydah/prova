@@ -646,7 +646,7 @@ RSpec.describe Prova::Session do
       })
     JS
     allow(Prova).to receive(:record_server_error) { |error| session.server.record_error(error) }
-    stub_const("LateChannel", Class.new(ApplicationCable::Channel) { def unsubscribed = sleep(0.15) && raise("late") })
+    stub_const("LateChannel", Class.new(ApplicationCable::Channel) { def unsubscribed = sleep(0.15) && raise(Exception, "late") })
     results = [run_test { |page| page.evaluate(connect) }, run_test { sleep 0.3 }]
     expect(results.map { |result| result.server_errors.map(&:message) }).to eq([["late"], []])
   end
@@ -1634,6 +1634,15 @@ RSpec.describe Prova::Session do
     allow_any_instance_of(TodosController).to receive(:index).and_raise(NotImplementedError, "not yet")
     result = run_test { |page| page.evaluate("fetch('/todos').then(response => response.status)") }
     expect(result.server_errors).to match([an_instance_of(NotImplementedError)])
+  end
+
+  it "reports errors of the server that are not StandardErrors, such as those of mocks and WebMock" do
+    [RSpec::Mocks::MockExpectationError, SystemExit].each do |error|
+      allow_any_instance_of(TodosController).to receive(:index).and_raise(error, "unexpected")
+      result = run_test { |page| page.evaluate("fetch('/todos').then(response => response.status)") }
+      expected = error == SystemExit ? Prova::Error : error
+      expect(result.server_errors).to match([an_instance_of(expected)])
+    end
   end
 
   it "keeps the artifacts of failing tests with the same name in different files" do

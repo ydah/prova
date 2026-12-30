@@ -43,7 +43,7 @@ module Prova
           @mutex.synchronize { @refusals |= [refusal] }
         end
         [status, headers, body]
-      rescue StandardError, ScriptError => e
+      rescue Exception => e
         record(e)
         raise
       ensure
@@ -57,14 +57,20 @@ module Prova
       def stream(response)
         @mutex.synchronize { @streams << response }
         yield
-      rescue StandardError, ScriptError => e
+      rescue Exception => e
         record(e)
       ensure
         @mutex.synchronize { @streams.delete(response) }
       end
 
+      # The test raises any error of the app again. Those of WebMock and of mocks are not StandardErrors.
       # Action Cable can report an error in more than one place.
-      def record(error) = @mutex.synchronize { @errors |= [error] }
+      def record(error)
+        # This one would end the test run.
+        error = Error.new("The app called exit") if error.is_a?(SystemExit)
+        @mutex.synchronize { @errors |= [error] }
+      end
+
       def pending = @mutex.synchronize { @pending }
       def streams = @mutex.synchronize { @streams.dup }
       def take_streams = @mutex.synchronize { @streams.slice!(0..) }
