@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 - 2026-12-30
 
 - A test fails if the app makes a request that WebMock does not allow, or calls a mock in a way that it does not expect. It passed if only the server noticed
 - `render_turbo_stream` takes a view, such as `template: "todos/create"`, and fails if there is no `<turbo-stream>`
