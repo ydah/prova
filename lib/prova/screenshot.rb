@@ -55,7 +55,7 @@ module Prova
       @name = name
       filename = "#{File.basename(file, '.rb')}-#{name}-#{Prova.config.browser}-#{Gem::Platform.local.os}.png"
       @path = File.join(File.dirname(file), "__screenshots__", filename)
-      @timeout = timeout
+      @timeout = Configuration.milliseconds(timeout)
       @max_diff_pixels = max_diff_pixels
       @capture = CAPTURE.merge(capture)
     end

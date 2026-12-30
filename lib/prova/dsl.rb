@@ -35,6 +35,10 @@ module Prova
     def mount_preview(name, from:, params: {}, navigate: false, layout: nil, &block)
       raise ArgumentError, "mount_preview does not use a block" if block
 
+      # ViewComponent ignores them, as it does for the parameters of a URL.
+      unknown = params.keys.map(&:to_sym) - from.instance_method(name).parameters.map(&:last) if from.method_defined?(name)
+      raise ArgumentError, "#{from}##{name} does not take #{unknown.join(", ")}" if unknown.present?
+
       prova_load_browser_state
       prova_renderer.render_preview(name, from: from, params: params)
       Prova.session.mount(prova_renderer.rendered_content, navigate: navigate, layout: layout)
@@ -76,7 +80,7 @@ module Prova
   class ElementExpectation
     def initialize(target, timeout, test_case)
       @target = target
-      @timeout = timeout
+      @timeout = Configuration.milliseconds(timeout)
       @test_case = test_case
     end
 

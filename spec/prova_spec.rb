@@ -89,6 +89,15 @@ RSpec.describe Prova do
     expect(Prova::WardenSession).not_to be_pending
   end
 
+  it "takes durations as timeouts" do
+    require "active_support/all"
+    config = Prova::Configuration.new
+    config.expect_timeout = 5.seconds
+    config.action_timeout = 0.25.seconds
+    config.settle_timeout = 300
+    expect(config).to have_attributes(expect_timeout: 5_000, action_timeout: 250, settle_timeout: 300)
+  end
+
   it "rejects invalid browser, isolation and trace settings" do
     config = Prova::Configuration.new
     expect { config.browser = :unknown }.to raise_error(ArgumentError, /browser/)

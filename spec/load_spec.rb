@@ -19,6 +19,12 @@ RSpec.describe "Loading Prova" do
     expect(output).to eq("Playwright::TimeoutError\nPlaywright::AssertionError\n")
   end
 
+  it "takes a timeout before Rails loads" do
+    script = 'require "prova"; Prova.config.expect_timeout = 5; puts Prova.config.expect_timeout'
+    output = IO.popen([RbConfig.ruby, "-e", script], err: %i[child out], &:read)
+    expect(output).to eq("5\n")
+  end
+
   it "checks the text of locators before the first expectation" do
     script = 'require "prova"; Prova::Session; Object.new.extend(Playwright::LocatorUtils).get_by_text(5)'
     output = IO.popen([RbConfig.ruby, "-e", script], err: %i[child out], &:read)

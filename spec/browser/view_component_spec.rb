@@ -42,6 +42,13 @@ RSpec.describe "ViewComponent helpers" do
     expect { mount_preview(:with_start, from: CounterComponentPreview) { "text" } }.to raise_error(ArgumentError, /block/)
   end
 
+  it "names a parameter that the preview does not take" do
+    expect { mount_preview(:with_start, from: CounterComponentPreview, params: { "start" => 7, first: 7 }) }
+      .to raise_error(ArgumentError, "CounterComponentPreview#with_start does not take first")
+    expect(mount_preview(:with_start, from: CounterComponentPreview, params: { "start" => 7 })).to contain_text("7")
+    expect { mount_preview(:with_first, from: CounterComponentPreview, params: { start: 7 }) }.to raise_error(/with_first is not a valid preview/)
+  end
+
   it "loads a full page for a preview" do
     root = mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 }, navigate: true, layout: "application")
     root.get_by_role("button").click

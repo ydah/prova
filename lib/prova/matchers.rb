@@ -41,6 +41,7 @@ module Prova
       if kwargs.key?(:value) && kwargs[:value].nil?
         raise ArgumentError, "have_attribute cannot compare with nil. To check that the attribute is missing, use not_to have_attribute(#{args.first.inspect})"
       end
+      kwargs[:timeout] = Configuration.milliseconds(kwargs[:timeout]) if kwargs.key?(:timeout)
       check_target(target, name)
       if name.end_with?("to_have_css") && args.length == 1
         raise ArgumentError, "have_css compares a CSS property, such as have_css(\"color\", \"rgb(0, 0, 0)\"). " \

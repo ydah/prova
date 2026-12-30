@@ -8,9 +8,12 @@ module Prova
 
     attr_accessor :headless, :channel, :executable_path, :playwright_cli,
                   :ws_endpoint, :server_host, :viewport, :layout, :parent_controller, :render_controller,
-                  :expect_timeout, :action_timeout, :settle_timeout, :fail_on_js_errors, :ignore_js_errors,
+                  :fail_on_js_errors, :ignore_js_errors,
                   :artifacts_dir, :launch_args, :context_options, :axe_path
-    attr_reader :isolation, :browser, :trace
+    attr_reader :isolation, :browser, :trace, :expect_timeout, :action_timeout, :settle_timeout
+
+    # Takes 5.seconds, which Rails apps use, as well as milliseconds.
+    def self.milliseconds(time) = defined?(ActiveSupport::Duration) && time.is_a?(ActiveSupport::Duration) ? time.in_milliseconds.round : time
 
     def initialize
       self.browser = env("PROVA_BROWSER") || "chromium"
@@ -35,6 +38,18 @@ module Prova
       @launch_args = []
       @context_options = {}
       @axe_path = "node_modules/axe-core/axe.min.js"
+    end
+
+    def expect_timeout=(time)
+      @expect_timeout = self.class.milliseconds(time)
+    end
+
+    def action_timeout=(time)
+      @action_timeout = self.class.milliseconds(time)
+    end
+
+    def settle_timeout=(time)
+      @settle_timeout = self.class.milliseconds(time)
     end
 
     def browser=(value)

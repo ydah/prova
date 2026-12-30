@@ -140,4 +140,12 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { expect([1]).to be_empty }.to raise_error(RSpec::Expectations::ExpectationNotMetError, "expected `[1].empty?` to be true")
     expect(mount("<p></p>").locator("p")).to be_empty
   end
+
+  it "waits as long as a duration says" do
+    root = mount("<p>early</p>")
+    page.evaluate("void setTimeout(() => document.querySelector('p').textContent = 'late', 300)")
+    expect(root).to have_text("late", timeout: 5.seconds)
+    expect_element(root, timeout: 1.second).to_have_text("late")
+    expect { expect(root).to have_text("early", timeout: 0.1.seconds) }.to raise_error(RSpec::Expectations::ExpectationNotMetError, /timeout 100ms/)
+  end
 end
