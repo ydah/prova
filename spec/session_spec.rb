@@ -533,6 +533,37 @@ RSpec.describe Prova::Session do
     end
   end
 
+  {
+    "an observer" => "new MutationObserver(change).observe(document.body, { childList: true, subtree: true })",
+    "a channel" => "port.onmessage = () => { send(); change() }; send()",
+    "a promise" => "(async () => { for (;;) { await new Promise((resolve) => { port.onmessage = resolve; send() }); change() } })()",
+    "a listener for the end of the page" => "addEventListener('beforeunload', change)"
+  }.each do |name, code|
+    it "does not blame a component for #{name} that looks for it after the test" do
+      html = <<~HTML
+        <p id="text">0</p>
+        <script>{
+          const { port1: port, port2 } = new MessageChannel(), send = () => port2.postMessage(0)
+          const change = () => { document.querySelector("#text").className = "changed" }
+          #{code}
+        }</script>
+      HTML
+      results = Array.new(3) { run_test { session.mount(html) } }
+      expect(results.flat_map(&:js_errors)).to be_empty
+    end
+  end
+
+  it "reports an error of the next test on the same page" do
+    pages = []
+    run_test { |page| pages << page; session.mount("<p>text</p>") }
+    result = run_test do |page|
+      pages << page
+      page.evaluate("setTimeout(() => { throw new Error('thrown') }); Promise.reject(new Error('rejected')); 1")
+    end
+    expect(pages.uniq.size).to eq(1)
+    expect(result.js_errors.join).to include("thrown").and include("rejected")
+  end
+
   it "mounts a component whose script declares names in several tests" do
     html = <<~HTML
       <x-name></x-name>
