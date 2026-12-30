@@ -510,6 +510,29 @@ RSpec.describe Prova::Session do
     end
   end
 
+  {
+    "a counter" => ["setInterval(change, 5)", ""],
+    "a timer" => ["change()", "setTimeout(change, 5)"],
+    "an animation" => ["change()", "requestAnimationFrame(change)"]
+  }.each do |name, (start, again)|
+    it "stops #{name} that never ends before the component goes away" do
+      html = <<~HTML
+        <p id="text">0</p><slow-end></slow-end>
+        <script>
+          customElements.define("slow-end", class extends HTMLElement {
+            disconnectedCallback() { for (const start = Date.now(); Date.now() - start < 60;); }
+          })
+          function change() { document.querySelector("#text").textContent++; #{again} }
+          #{start}
+        </script>
+      HTML
+      pages = []
+      results = Array.new(3) { run_test { |page| pages << page; session.mount(html) } }
+      expect(results.flat_map(&:js_errors)).to be_empty
+      expect(pages.uniq.size).to eq(1)
+    end
+  end
+
   it "mounts a component whose script declares names in several tests" do
     html = <<~HTML
       <x-name></x-name>
