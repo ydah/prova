@@ -236,7 +236,8 @@ separate object so their <code>page</code> method cannot replace Playwright's.</
 mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 </code></pre>
 <p><code>mount_preview</code> leaves out the layout of the preview, because the page already has
-one. It also takes <code>navigate: true</code> and <code>layout</code>.</p>
+one. It also takes <code>navigate: true</code> and <code>layout</code>. A preview can inherit from <code>Lookbook::Preview</code>, for example to
+show a Phlex component, but <code>ViewComponent::Preview.all</code> does not include it.</p>
 <p>This file checks every preview for render errors, JavaScript errors and accessibility violations.
 The accessibility check needs axe-core. ViewComponent only finds previews in <code>test/components/previews</code>
 by itself. If yours are in <code>spec</code>, add the directory, or the file has no examples and passes:</p>
@@ -279,7 +280,7 @@ end
 </tr>
 <tr>
 <td><code>mount_preview(name, from:, params: {})</code></td>
-<td>Render a ViewComponent preview in the harness, without the layout of the preview.</td>
+<td>Render a ViewComponent or Lookbook preview in the harness, without the layout of the preview.</td>
 </tr>
 <tr>
 <td><code>render_turbo_stream(html_or_options)</code></td>

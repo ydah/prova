@@ -44,6 +44,14 @@ module Prova
       (controller.instance_variables - kept).each { |name| controller.remove_instance_variable(name) }
     end
 
+    # Lookbook has its own class for previews of Phlex components and partials.
+    def render_lookbook_preview(name, preview, params)
+      args = preview.render_args(name, params: params.with_indifferent_access)
+      controller.prepend_view_path([Lookbook::Engine.root.join("app/views").to_s, *Lookbook::Engine.preview_paths.map(&:to_s)])
+      # Its template for a component reads @render_args.
+      render(template: args[:template], locals: args[:locals].to_h, assigns: { render_args: args, **args[:assigns].to_h })
+    end
+
     # ViewComponent's test helpers have the same methods.
     def with_request_url(url)
       outer = [@request, @controller]

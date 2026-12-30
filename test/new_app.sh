@@ -15,6 +15,8 @@ gem build --strict prova.gemspec -o "$work/prova.gem"
 cd "$work/shop"
 cat >> Gemfile <<RUBY
 gem "view_component"
+gem "phlex-rails"
+gem "lookbook"
 gem "rspec-rails", group: [:development, :test]
 gem "prova", path: "$work/prova", group: :test
 RUBY
@@ -106,6 +108,31 @@ RSpec.describe ProductComponent do
   end
 end
 RUBY
+cat > app/components/note_view.rb <<'RUBY'
+class NoteView < Phlex::HTML
+  def initialize(text:) = @text = text
+  def view_template = p { @text }
+end
+RUBY
+echo '<h2><%= title %></h2><%= yield %>' > app/views/products/_card.html.erb
+mkdir -p test/components/previews
+cat > test/components/previews/note_preview.rb <<'RUBY'
+class NotePreview < Lookbook::Preview
+  def phlex(text: "Hi") = render(NoteView.new(text: text))
+  def partial = render("products/card", title: "Tea") { "Body" }
+end
+RUBY
+cat > spec/browser/lookbook_spec.rb <<'RUBY'
+require "rails_helper"
+
+RSpec.describe "Lookbook" do
+  it "renders its previews" do
+    expect(mount_preview(:phlex, from: NotePreview)).to have_text("Hi")
+    expect(mount_preview(:phlex, from: NotePreview, params: { text: "Bye" })).to have_text("Bye")
+    expect(mount_preview(:partial, from: NotePreview)).to have_text("TeaBody")
+  end
+end
+RUBY
 cat > spec/browser/failing_spec.rb <<'RUBY'
 require "rails_helper"
 
@@ -117,7 +144,7 @@ RSpec.describe "A failure" do
 end
 RUBY
 
-bundle exec rspec spec/browser/product_spec.rb spec/browser/prova_spec.rb
+bundle exec rspec spec/browser/product_spec.rb spec/browser/prova_spec.rb spec/browser/lookbook_spec.rb
 CI=1 bundle exec rspec spec/browser/product_spec.rb
 if output=$(bundle exec rspec spec/browser/failing_spec.rb); then
   echo "The failing test passed" >&2

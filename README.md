@@ -214,7 +214,8 @@ mount_preview(:with_start, from: CounterComponentPreview, params: { start: 7 })
 ```
 
 `mount_preview` leaves out the layout of the preview, because the page already has
-one. It also takes `navigate: true` and `layout`.
+one. It also takes `navigate: true` and `layout`. A preview can inherit from `Lookbook::Preview`, for example to
+show a Phlex component, but `ViewComponent::Preview.all` does not include it.
 
 This file checks every preview for render errors, JavaScript errors and accessibility violations.
 The accessibility check needs axe-core. ViewComponent only finds previews in `test/components/previews`

@@ -40,8 +40,13 @@ module Prova
       raise ArgumentError, "#{from}##{name} does not take #{unknown.join(", ")}" if unknown.present?
 
       prova_load_browser_state
-      prova_renderer.render_preview(name, from: from, params: params)
-      Prova.session.mount(prova_renderer.rendered_content, navigate: navigate, layout: layout)
+      if defined?(Lookbook::Preview) && from < Lookbook::Preview
+        html = prova_renderer.render_lookbook_preview(name, from, params)
+      else
+        prova_renderer.render_preview(name, from: from, params: params)
+        html = prova_renderer.rendered_content
+      end
+      Prova.session.mount(html, navigate: navigate, layout: layout)
     end
 
     def with_controller_class(...) = prova_renderer.with_controller_class(...)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `mount_preview` takes previews that inherit from `Lookbook::Preview`, such as those of Phlex components and partials
+
 ## v0.4.0 - 2026-12-30
 
 - A test fails if the app makes a request that WebMock does not allow, or calls a mock in a way that it does not expect. It passed if only the server noticed
