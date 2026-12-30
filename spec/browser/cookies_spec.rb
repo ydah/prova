@@ -59,6 +59,11 @@ RSpec.describe "Cookies" do
     expect(mount(inline: "<%= [cookies[:first], request.cookies['second']].inspect %>")).to have_text('[nil, "2"]')
   end
 
+  it "does not store the options of a cookie as its value" do
+    expect { cookies[:name] = { value: "Bob", httponly: true } }.to raise_error(ArgumentError, /page\.context\.add_cookies/)
+    expect(cookies[:name]).to be_nil
+  end
+
   it "starts each test without cookies" do
     expect(cookies["name"]).to be_nil
     expect { mount(**profile) }.to output(/"profile" did not load/).to_stderr

@@ -17,6 +17,11 @@ module Prova
     end
 
     def []=(name, value)
+      # A cookie jar of a controller takes this hash. Here its text would become the value.
+      if value.is_a?(Hash)
+        raise ArgumentError, "cookies takes only the value of a cookie. To set its options, use page.context.add_cookies"
+      end
+
       replace(name: name.to_s, value: Rack::Utils.escape(value.to_s))
     end
 
