@@ -519,6 +519,11 @@ RSpec.describe Prova::Session do
     expect(results.flat_map(&:js_errors)).to be_empty
   end
 
+  it "clears window.name, which a new document keeps" do
+    run_test { |page| page.evaluate("window.name = 'x'; document.body.className = 'changed'") }
+    run_test { |page| expect(page.evaluate("window.name")).to eq("") }
+  end
+
   it "leaves the full screen" do
     # Firefox kept the size of the screen in about one of six tests.
     5.times do
