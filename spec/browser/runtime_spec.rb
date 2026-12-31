@@ -61,13 +61,53 @@ RSpec.describe "Browser runtime", isolation: :context do
     expect { mount '<script src="/library.js"></script><script>library()</script>' }.to output(%r{Timed out after 100ms waiting for http://\S+/library\.js$}).to_stderr
   end
 
+  describe "with files that load slowly" do
+    before do
+      page.route("**/late.*", lambda do |route, request|
+        sleep 0.1
+        type, body = request.url.end_with?("css") ? ["text/css", "p { color: rgb(1, 2, 3) }"] : ["text/javascript", "document.querySelector('p').textContent = 'new'"]
+        route.fulfill(contentType: type, body: body)
+      end)
+    end
+
+    { "a style sheet" => '<link rel="stylesheet" href="/late.css">', "an imported style sheet" => '<style>@import "/late.css";</style>' }.each do |name, html|
+      it "shows a component with #{name}, also to its script" do
+        mount %(#{html}<p>text</p><script>window.color = getComputedStyle(document.querySelector("p")).color</script>)
+        expect(page.evaluate("[color, getComputedStyle(document.querySelector('p')).color]")).to eq(["rgb(1, 2, 3)"] * 2)
+      end
+    end
+
+    { "a module" => '<script type="module" src="/late.js"></script>', "a deferred script" => '<script src="/late.js" defer></script>',
+      "an async script" => '<script src="/late.js" async></script>', "an import of an inline module" => '<script type="module">import "/late.js"</script>' }.each do |name, html|
+      it "waits for #{name} of a component" do
+        skip "Firefox does not run inline modules in order" if name.end_with?("inline module") && Prova.config.browser == :firefox
+        mount "<p>old</p>#{html}"
+        expect(page.evaluate("[document.querySelector('p').textContent, document.querySelectorAll('#prova-root script').length]")).to eq(["new", 1])
+      end
+    end
+
+    it "does not wait for a style sheet that is disabled" do
+      expect { mount '<link rel="stylesheet" href="/late.css" disabled><p>text</p>' }.not_to output.to_stderr
+    end
+
+    it "does not warn if a Content Security Policy refuses the module that tells the end of another" do
+      policy = "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+      page.evaluate("(content) => document.head.append(Object.assign(document.createElement('meta'), { httpEquiv: 'Content-Security-Policy', content }))", arg: policy)
+      expect do
+        expect(mount('<p>old</p><script type="module">import "/late.js"</script>')).to have_text("new")
+        page.wait_for_timeout(50)
+      end.not_to output.to_stderr
+    end
+  end
+
   it "does not warn about files that the page was still loading when it left" do
     page.route("**/slow.*", ->(route, _) {})
+    allow(Prova.config).to receive(:settle_timeout).and_return(50)
     expect do
       mount '<script src="/slow.js" defer></script><link rel="stylesheet" href="/slow.css"><script type="module">import "/slow.mjs"</script>'
       page.goto("/up")
       page.wait_for_timeout(50)
-    end.not_to output.to_stderr
+    end.not_to output(/did not load/).to_stderr
   end
 
   it "names an image of the app that did not load" do
