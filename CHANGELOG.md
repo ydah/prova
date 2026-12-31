@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Scripts of a component run in the order of a page. One that uses a library from a `<script src>` before it failed, because it did not wait for the file
+
 ## v0.4.1 - 2026-12-30
 
 - `mount_preview` takes previews that inherit from `Lookbook::Preview`, such as those of Phlex components and partials

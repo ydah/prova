@@ -31,10 +31,40 @@ RSpec.describe "Browser runtime", isolation: :context do
     end
   end
 
+  it "runs the scripts of a component in the order of a page" do
+    page.route("**/*.js", lambda do |route, request|
+      sleep 0.05 if request.url.end_with?("/slow.js")
+      route.fulfill(contentType: "text/javascript", body: "(window.order ??= []).push('#{request.url[%r{[^/]+(?=\.js)}]}')")
+    end)
+    mount <<~HTML
+      <script type="module">order.push("module")</script>
+      <script>window.order = ["first"]</script>
+      <script src="/slow.js"></script>
+      <script>order.push("inline")</script>
+      <script src="/deferred.js" defer></script>
+      <script src="/missing/file.css" type="text/css"></script>
+      <script src="/quick.js"></script>
+      <script>order.push("last")</script>
+    HTML
+    page.wait_for_function("order.length === 7")
+    expect(page.evaluate("order")).to eq(%w[first slow inline quick last module deferred])
+  end
+
+  it "runs the other scripts of a component if one does not load" do
+    html = '<p>old</p><script src="/no_library.js"></script><script>document.querySelector("p").textContent = "new"</script>'
+    expect { until_warning { expect(mount(html)).to have_text("new") } }.to output(/did not load/).to_stderr
+  end
+
+  it "names a script file that other scripts of the component wait for" do
+    page.route("**/library.js", ->(route, _) {})
+    allow(Prova.config).to receive(:settle_timeout).and_return(100)
+    expect { mount '<script src="/library.js"></script><script>library()</script>' }.to output(%r{Timed out after 100ms waiting for http://\S+/library\.js$}).to_stderr
+  end
+
   it "does not warn about files that the page was still loading when it left" do
     page.route("**/slow.*", ->(route, _) {})
     expect do
-      mount '<script src="/slow.js"></script><link rel="stylesheet" href="/slow.css"><script type="module">import "/slow.mjs"</script>'
+      mount '<script src="/slow.js" defer></script><link rel="stylesheet" href="/slow.css"><script type="module">import "/slow.mjs"</script>'
       page.goto("/up")
       page.wait_for_timeout(50)
     end.not_to output.to_stderr
