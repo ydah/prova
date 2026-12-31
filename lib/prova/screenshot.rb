@@ -44,6 +44,9 @@ module Prova
       }
     JS
 
+    # In milliseconds. A chart moves so little before it stops that images look the same. Other animations never end.
+    ANIMATION = 500
+
     attr_reader :failure_message
 
     # Other options, such as mask and style, go to Playwright's screenshot method.
@@ -130,19 +133,26 @@ module Prova
       locator.evaluate("(fullPage) => (#{LOADING_JS})(null, fullPage)", arg: !!@capture[:fullPage])
     end
 
+    def animating?(locator)
+      page = locator.respond_to?(:page) ? locator.page : locator
+      page.evaluate("() => !!window.__prova__?.animating()")
+    end
+
     # Returns whether the image is the baseline or stopped changing, and the last two images.
     def capture(locator, baseline)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) + @timeout
-      image = previous = loaded = nil
+      image = previous = loaded = calm = same_until = nil
       loop do
         remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)
         return [image && image == previous, image, previous] if remaining <= 0
 
         current = locator.screenshot(**@capture, timeout: remaining)
-        return [true, current] if current == baseline || (current == image && loaded)
+        return [true, current] if current == baseline || (current == image && loaded && (calm || remaining <= same_until))
 
-        # Ask before the next image, because loading can end right after this one.
+        # Ask before the next image, because loading or an animation can end right after this one.
         loaded ||= !loading?(locator)
+        calm = !animating?(locator)
+        same_until = remaining - ANIMATION if current != image
         previous = image
         image = current
       end

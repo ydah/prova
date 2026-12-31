@@ -87,6 +87,31 @@ RSpec.describe "Screenshot comparison" do
       expect(images).to eq(1)
     end
 
+    it "waits for the end of an animation that looks the same for a moment" do
+      box = mount('<div id="box" style="width: 20px; height: 10px"></div>').locator("#box")
+      box.evaluate(<<~JS)
+        (box) => {
+          const start = performance.now();
+          const paint = () => {
+            if (performance.now() - start < 300) return requestAnimationFrame(paint);
+            box.style.background = "red";
+          };
+          paint();
+        }
+      JS
+      expect(Prova::Screenshot.new("box", @file, 5_000).matches?(box)).to be(false)
+      expect(box.evaluate("(box) => box.style.background")).to eq("red")
+    end
+
+    it "does not wait for an animation that never ends and changes nothing" do
+      box = mount('<div id="box" style="width: 20px; height: 10px"></div>').locator("#box")
+      box.evaluate("(box) => { const paint = () => { if (box.isConnected) requestAnimationFrame(paint) }; paint() }")
+      screenshot = Prova::Screenshot.new("box", @file, 5_000)
+      expect(screenshot.matches?(box)).to be(false)
+      expect(screenshot.failure_message).to start_with("Created ")
+      expect(Prova::Screenshot.new("box", @file, 5_000).matches?(box)).to be(true)
+    end
+
     it "shows what keeps changing" do
       box = mount('<div id="box" style="width: 20px; height: 10px"></div>').locator("#box")
       box.evaluate(<<~JS)
