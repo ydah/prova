@@ -523,7 +523,7 @@ Pass files or directories to run only the tests in them, such as `bin/prova watc
 
 Editing a browser test runs that file. Component templates, Ruby classes and
 Stimulus controllers select tests by filename, such as `counter_component_spec.rb` and `counter_spec.rb` for `counter_component.rb`. Unmatched changes, also to
-helpers, factories and fixtures, run both browser suites. Changes to `config/`, `lib/`, `Gemfile.lock` or code that the app loads at boot restart the
+helpers, factories and fixtures, run both browser suites. Changes to `config/`, `lib/`, `Gemfile.lock` or code that the app loads at boot, and a new Ruby file in `app/`, restart the
 watcher.
 
 To reuse a local browser across ordinary test commands, run

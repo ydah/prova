@@ -10,14 +10,19 @@ module Prova
     TESTS = "{spec/browser/**/*_spec.rb,test/browser/**/*_test.rb}"
     # Helpers, factories and fixtures affect browser tests. Other tests do not.
     SHARED = %r{(?:spec|test)/(?!.*_(?:spec|test)\.rb\z).*\.(?:rb|ya?ml)\z}
+    CLASSES = "{,spec/dummy/,test/dummy/}app/**/*.rb"
 
     def initialize(paths = [])
       @paths = paths.map { |path| File.expand_path(path) }
+      @classes = Dir.glob(CLASSES)
     end
 
     def targets(changes = [])
       # The test processes also inherit the code that the app loads when it boots.
       return :restart if changes.any? { |path| RESTART.match?(path) || $LOADED_FEATURES.include?(File.expand_path(path)) }
+      # Rails looks for the files that it autoloads only when it boots.
+      classes = Dir.glob(CLASSES)
+      return :restart if changes.any? { |path| @classes.include?(path) != classes.include?(path) }
 
       all = Dir.glob(TESTS)
       tests = @paths.empty? ? all : all.select { |test| "#{File.expand_path(test)}/".start_with?(*@paths.map { |path| "#{path}/" }) }

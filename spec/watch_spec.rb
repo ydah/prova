@@ -78,6 +78,18 @@ RSpec.describe Prova::Watch do
     expect(watch.targets([path])).to eq(:restart)
   end
 
+  it "restarts when a file with a class is new or gone" do
+    path = "app/components/row_component.rb"
+    FileUtils.mkdir_p(File.dirname(path))
+    watch.targets
+    File.write(path, "")
+    expect(watch.targets([path])).to eq(:restart)
+    watch = described_class.new
+    expect(watch.targets([path])).to contain_exactly(counter, mini, other)
+    File.delete(path)
+    expect(watch.targets([path])).to eq(:restart)
+  end
+
   it "leaves the keyboard to a debugger during a run and reads it afterwards" do
     skip unless Process.respond_to?(:fork)
     FileUtils.rm([mini, other])
