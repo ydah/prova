@@ -409,6 +409,13 @@ RSpec.describe Prova::Session do
     expect(results.map(&:notes)).to match([[include("render? returns false")], []])
   end
 
+  it "names the scripts in content_for that mount left out in a test that fails" do
+    contents = { title: "Todos", head: "<script>window.chart = 1</script>" }
+    results = [contents, contents.slice(:title)].map { |given| run_test(failed: true) { session.mount("<p>a</p>", contents: given) } }
+    results << run_test(failed: true) { session.mount("<p>a</p>", contents: contents, navigate: true) }
+    expect(results.map(&:notes)).to match([[include("content_for (:head)").and(include("navigate: true"))], [], []])
+  end
+
   it "names a Turbo Stream that found nothing to change" do
     stream = ->(action, target, html = "") { %(<turbo-stream action="#{action}" #{target}><template>#{html}</template></turbo-stream>) }
     results = [

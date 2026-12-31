@@ -135,6 +135,7 @@ module Prova
       raise ArgumentError, "mount uses layout only with navigate: true" unless layout.nil? || navigate
 
       @mounted_early = true unless @testing
+      @left_out = navigate ? [] : contents.select { |_name, content| content.match?(/<(?:script|link|style)\b/i) }.keys
       if navigate
         token = MountRegistry.register(html, layout: layout.nil? ? config.layout : layout, contents: contents)
         measure(:navigate) do
@@ -189,6 +190,7 @@ module Prova
       @test_name = name
       @test = Object.new
       @layout_failed = false
+      @left_out = []
       test_adapter&.then { |adapter| [adapter.enqueued_jobs, adapter.performed_jobs].each(&:clear) }
       if @mounted_early
         warn "[prova] A component mounted outside of a test, such as in before(:all), does not stay on the page. Mount it in each test"
@@ -260,6 +262,10 @@ module Prova
         waiting = test_adapter&.enqueued_jobs.to_a.map { |job| job[:job] }.uniq
         result.notes << "Jobs that did not run: #{waiting.join(", ")}. Call perform_enqueued_jobs to run them" if waiting.any?
         result.notes << "The last mount rendered nothing. A ViewComponent does so if render? returns false" if MountRegistry.current&.blank?
+        if @left_out.any?
+          result.notes << "The last mount left out the scripts or styles that the component gave to content_for " \
+                          "(#{@left_out.map(&:inspect).join(", ")}). To add them to the layout, use navigate: true"
+        end
         if @layout_failed
           result.notes << "Prova renders layouts/application without your controllers. If it needs a signed-in user or their helpers, " \
                           "run bin/rails generate prova:install --layout to create a layout for tests"
