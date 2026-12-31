@@ -379,8 +379,9 @@ end
 ```
 
 `context_options` takes any other option of Playwright's `new_context` method
-and is empty by default. Timeouts are in milliseconds. Here and in expectations, a duration such as `5.seconds` also works. In Playwright, a timeout of 0 has no limit, so do not set `expect_timeout` or `action_timeout` to 0 to skip the wait. After mounting, Prova waits for fetch, XHR,
-Turbo, Turbo Stream subscriptions and Stimulus connections. A broadcast sent
+and is empty by default. Timeouts are in milliseconds. Here and in expectations, a duration such as `5.seconds` also works. In Playwright, a timeout of 0 has no limit, so do not set `expect_timeout` or `action_timeout` to 0 to skip the wait. After mounting, Prova waits for the style sheets and scripts of the component, fetch, XHR,
+Turbo, Turbo Stream subscriptions and Stimulus connections. In Firefox, it does not wait for the imports of a
+`<script type="module">` without `src`. A broadcast sent
 right after `mount` reaches the component. Expose the Stimulus application as
 `window.Stimulus` to enable the connection check. If the wait times out,
 Prova warns and returns the locator. It also warns if a Turbo Frame, style sheet or script does not load, or a file that a module imports, or an image of the app in an `<img>`. Playwright assertions retry separately.
@@ -465,7 +466,7 @@ expect_element(button).to_match_screenshot("save")   # Minitest
 
 Use a unique name per test file. Prova waits until a capture
 equals the baseline or the previous capture. If the element keeps changing, the failure shows where.
-A capture waits for `<img>` elements to load, but not for images in CSS.
+A capture waits for `<img>` elements to load and for a chart on a canvas to stop moving, but not for images in CSS.
 The first run writes a PNG under `__screenshots__` beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set `PROVA_UPDATE_SCREENSHOTS=1` for a targeted

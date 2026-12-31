@@ -446,8 +446,9 @@ browser test. <code>prova watch</code> and <code>prova browser start</code> do n
 end
 </code></pre>
 <p><code>context_options</code> takes any other option of Playwright's <code>new_context</code> method
-and is empty by default. Timeouts are in milliseconds. Here and in expectations, a duration such as <code>5.seconds</code> also works. In Playwright, a timeout of 0 has no limit, so do not set <code>expect_timeout</code> or <code>action_timeout</code> to 0 to skip the wait. After mounting, Prova waits for fetch, XHR,
-Turbo, Turbo Stream subscriptions and Stimulus connections. A broadcast sent
+and is empty by default. Timeouts are in milliseconds. Here and in expectations, a duration such as <code>5.seconds</code> also works. In Playwright, a timeout of 0 has no limit, so do not set <code>expect_timeout</code> or <code>action_timeout</code> to 0 to skip the wait. After mounting, Prova waits for the style sheets and scripts of the component, fetch, XHR,
+Turbo, Turbo Stream subscriptions and Stimulus connections. In Firefox, it does not wait for the imports of a
+<code>&lt;script type="module"&gt;</code> without <code>src</code>. A broadcast sent
 right after <code>mount</code> reaches the component. Expose the Stimulus application as
 <code>window.Stimulus</code> to enable the connection check. If the wait times out,
 Prova warns and returns the locator. It also warns if a Turbo Frame, style sheet or script does not load, or a file that a module imports, or an image of the app in an <code>&lt;img&gt;</code>. Playwright assertions retry separately.</p>
@@ -517,7 +518,7 @@ expect_element(button).to_match_screenshot(&quot;save&quot;)   # Minitest
 </code></pre>
 <p>Use a unique name per test file. Prova waits until a capture
 equals the baseline or the previous capture. If the element keeps changing, the failure shows where.
-A capture waits for <code>&lt;img&gt;</code> elements to load, but not for images in CSS.
+A capture waits for <code>&lt;img&gt;</code> elements to load and for a chart on a canvas to stop moving, but not for images in CSS.
 The first run writes a PNG under <code>__screenshots__</code> beside the test and fails
 so you can review the baseline. The filename includes the browser and OS.
 Commit the reviewed PNG. Set <code>PROVA_UPDATE_SCREENSHOTS=1</code> for a targeted
