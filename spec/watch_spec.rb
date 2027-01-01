@@ -289,6 +289,18 @@ RSpec.describe Prova::Watch do
     expect(output).to match(/SyntaxError.*Save a fix.*q: quit/m)
   end
 
+  it "tells only what to do if the browser does not start" do
+    FileUtils.mkdir("config")
+    File.write("config/environment.rb", 'Class.new(Rails::Application); Prova.config.executable_path = "/missing"')
+    # Node.js finds the npm package from here.
+    FileUtils.ln_s(File.expand_path("../node_modules", __dir__), "node_modules")
+    env = { "BUNDLE_GEMFILE" => Bundler.default_gemfile.to_s, "PROVA_WS_ENDPOINT" => nil }
+    output, status = Bundler.with_original_env { Open3.capture2e(env, "bundle", "exec", "prova", "browser", "start") }
+    expect(output).to match(%r{\A\[prova\] .*/missing})
+    expect(output).not_to include("browser_server.rb")
+    expect(status.exitstatus).to eq(1)
+  end
+
   it "says that there are no failures to run again" do
     skip unless Process.respond_to?(:fork)
     FileUtils.rm([mini, other])

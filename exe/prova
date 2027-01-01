@@ -17,26 +17,31 @@ rescue StandardError, ScriptError => e
   Prova::Watch.new.wait_for_change ? restart.call : exit(1)
 end
 
-server = Prova::BrowserServer.new(Prova.config)
-case ARGV
-in ["browser", "start"]
-  puts server.start
-in ["browser", "stop"]
-  server.stop
-in ["watch", *paths]
-  require "prova/watch"
-  abort "Run prova watch from a Rails application" unless Rails.application
+begin
+  server = Prova::BrowserServer.new(Prova.config)
+  case ARGV
+  in ["browser", "start"]
+    puts server.start
+  in ["browser", "stop"]
+    server.stop
+  in ["watch", *paths]
+    require "prova/watch"
+    abort "Run prova watch from a Rails application" unless Rails.application
 
-  watch = Prova::Watch.new(paths)
-  abort "No browser tests in #{paths.join(" ")}" if paths.any? && watch.targets.empty?
+    watch = Prova::Watch.new(paths)
+    abort "No browser tests in #{paths.join(" ")}" if paths.any? && watch.targets.empty?
 
-  begin
-    server.start unless Prova.config.ws_endpoint
-    result = watch.run
-  ensure
-    server.stop if server.started_endpoint && server.endpoint == server.started_endpoint
+    begin
+      server.start unless Prova.config.ws_endpoint
+      result = watch.run
+    ensure
+      server.stop if server.started_endpoint && server.endpoint == server.started_endpoint
+    end
+    restart.call if result == :restart
+  else
+    abort "Usage: prova browser start | browser stop | watch [FILE OR DIRECTORY]..."
   end
-  restart.call if result == :restart
-else
-  abort "Usage: prova browser start | browser stop | watch [FILE OR DIRECTORY]..."
+rescue Prova::Error => e
+  # Its message tells what to do.
+  abort "[prova] #{e.message}"
 end
