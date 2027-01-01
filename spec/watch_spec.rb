@@ -267,6 +267,28 @@ RSpec.describe Prova::Watch do
     expect(output.scan("q: quit").size).to eq(2), output
   end
 
+  it "waits for a fix if the application does not start" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([counter, mini, other])
+    FileUtils.mkdir("config")
+    File.write("config/environment.rb", "def (")
+    env = { "BUNDLE_GEMFILE" => Bundler.default_gemfile.to_s, "PROVA_WS_ENDPOINT" => "ws://unused" }
+    output = +""
+    Bundler.with_original_env do
+      PTY.spawn(env, "bundle", "exec", "prova", "watch") do |reader, writer, _pid|
+        output << reader.readpartial(1024) until output.include?("Save a fix")
+        until output.include?("q: quit")
+          File.write("config/environment.rb", "Class.new(Rails::Application) # #{Time.now.to_f}")
+          output << reader.readpartial(1024) if reader.wait_readable(1)
+        end
+        writer << "q"
+      rescue EOFError, Errno::EIO
+        nil
+      end
+    end
+    expect(output).to match(/SyntaxError.*Save a fix.*q: quit/m)
+  end
+
   it "says that there are no failures to run again" do
     skip unless Process.respond_to?(:fork)
     FileUtils.rm([mini, other])

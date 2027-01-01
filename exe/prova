@@ -5,7 +5,17 @@ ENV["RAILS_ENV"] = "test"
 require "prova"
 # An engine has its application in one of the other directories.
 environment = Dir["{.,test/dummy,spec/dummy}/config/environment.rb"].first
-require File.expand_path(environment) if environment
+restart = -> { Bundler.with_original_env { exec "bundle", "exec", "prova", *ARGV } }
+begin
+  require File.expand_path(environment) if environment
+rescue StandardError, ScriptError => e
+  raise unless ARGV.first == "watch"
+
+  # The last line of a long backtrace stays visible.
+  warn e.full_message(order: :bottom), "[prova] The application did not start. Save a fix to try again, or press Ctrl-C to quit"
+  require "prova/watch"
+  Prova::Watch.new.wait_for_change ? restart.call : exit(1)
+end
 
 server = Prova::BrowserServer.new(Prova.config)
 case ARGV
@@ -26,9 +36,7 @@ in ["watch", *paths]
   ensure
     server.stop if server.started_endpoint && server.endpoint == server.started_endpoint
   end
-  if result == :restart
-    Bundler.with_original_env { exec "bundle", "exec", "prova", "watch", *paths }
-  end
+  restart.call if result == :restart
 else
   abort "Usage: prova browser start | browser stop | watch [FILE OR DIRECTORY]..."
 end

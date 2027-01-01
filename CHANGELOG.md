@@ -6,6 +6,7 @@
 - `mount` waits for the style sheets and script files of a component, as the browser does for a page. A click could come before the script, and `be_accessible` before the colors
 - A failing test tells if `mount` left out scripts or styles that the component gave to `content_for`, which need `navigate: true`
 - `bin/prova watch` restarts if a Ruby file in `app/` is new or gone. A test for a new component failed with a `NameError`
+- `bin/prova watch` waits for a fix if the application does not start, such as after a mistake in `config/`. It quit before
 - `match_screenshot` waits for the end of an animation on a canvas, such as that of a chart. In Firefox, it could take the image just before
 
 ## v0.4.1 - 2026-12-30

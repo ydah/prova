@@ -48,11 +48,7 @@ module Prova
       [Prova::Session, Prova::Server, Prova::Matchers]
 
       events = Queue.new
-      listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/|cassettes/},
-                           only: %r{\A(?:(?:(?:spec|test)/dummy/)?app/|spec/browser/|test/browser/|#{SHARED}|config/|lib/|Gemfile\.lock\z)}) do |*changes|
-        events << changes.flatten
-      end
-      listener.start
+      listener = listen(events)
       puts "[prova] Enter: run all, f: run failures, q: quit"
       failed = run_tests(targets)
       loop do
@@ -76,7 +72,26 @@ module Prova
       listener&.stop
     end
 
+    # Returns nil if the user quits.
+    def wait_for_change
+      events = Queue.new
+      listener = listen(events)
+      events.pop
+    rescue Interrupt
+      nil
+    ensure
+      listener&.stop
+    end
+
     private
+
+    def listen(events)
+      listener = Listen.to(".", relative: true, ignore: %r{\Anode_modules/|/__screenshots__/|cassettes/},
+                           only: %r{\A(?:(?:(?:spec|test)/dummy/)?app/|spec/browser/|test/browser/|#{SHARED}|config/|lib/|Gemfile\.lock\z)}) do |*changes|
+        events << changes.flatten
+      end
+      listener.tap(&:start)
+    end
 
     # Reads keys only between runs, because a debugger in a test needs the terminal.
     def with_keyboard(events)
