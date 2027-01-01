@@ -132,8 +132,9 @@ In these examples, `root` is the locator that `mount` returns. As in Capybara, a
 | `find(".card").drag_to(find(".done"))` | `root.locator(".card").drag_to(root.locator(".done"))` |
 | `find("input").send_keys(:enter)` | `root.locator("input").press("Enter")` |
 | `page.current_window.resize_to(375, 667)` | `page.set_viewport_size(width: 375, height: 667)` |
-| `expect(page).to have_text("Hello")` | `expect(root).to contain_text("Hello")` |
-| `expect(page).to have_css(".note")` | `expect(root.locator(".note")).to be_visible` |
+| `expect(page).to have_text("Hello")` or `have_content` | `expect(root).to contain_text("Hello")` |
+| `expect(page).to have_css(".note")` or `have_selector` | `expect(root.locator(".note")).to be_visible` |
+| `expect(page).to have_button("Save")` | `expect(root.get_by_role("button", name: "Save")).to be_visible` |
 | `expect(page).to have_no_css(".note")` | `expect(root.locator(".note")).to have_count(0)` |
 
 `have_text` compares the whole text of an element, and `have_css` compares a CSS property.

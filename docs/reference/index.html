@@ -165,12 +165,16 @@ end
 <td><code>page.set_viewport_size(width: 375, height: 667)</code></td>
 </tr>
 <tr>
-<td><code>expect(page).to have_text(&quot;Hello&quot;)</code></td>
+<td><code>expect(page).to have_text(&quot;Hello&quot;)</code> or <code>have_content</code></td>
 <td><code>expect(root).to contain_text(&quot;Hello&quot;)</code></td>
 </tr>
 <tr>
-<td><code>expect(page).to have_css(&quot;.note&quot;)</code></td>
+<td><code>expect(page).to have_css(&quot;.note&quot;)</code> or <code>have_selector</code></td>
 <td><code>expect(root.locator(&quot;.note&quot;)).to be_visible</code></td>
+</tr>
+<tr>
+<td><code>expect(page).to have_button(&quot;Save&quot;)</code></td>
+<td><code>expect(root.get_by_role(&quot;button&quot;, name: &quot;Save&quot;)).to be_visible</code></td>
 </tr>
 <tr>
 <td><code>expect(page).to have_no_css(&quot;.note&quot;)</code></td>
