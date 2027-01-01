@@ -1645,6 +1645,15 @@ RSpec.describe Prova::Session do
       expect { session.start }.to raise_error(Prova::Error, /npx playwright install #{config.browser}/)
     end
 
+    it "says that the browser server has another version" do
+      TCPServer.open("127.0.0.1", 0) do |server|
+        config.ws_endpoint = "ws://127.0.0.1:#{server.addr[1]}"
+        answer = Thread.new { server.accept.tap { |socket| socket.write("HTTP/1.1 428 Precondition Required\r\n\r\n") } }
+        expect { session.start }.to raise_error(Prova::Error, /another version.*playwright@#{Playwright::COMPATIBLE_PLAYWRIGHT_VERSION}/)
+        answer.value.close
+      end
+    end
+
     it "says that Node.js is missing" do
       driver(Playwright::COMPATIBLE_PLAYWRIGHT_VERSION)
       ENV["PATH"] = @dir

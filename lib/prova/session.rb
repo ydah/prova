@@ -424,7 +424,7 @@ module Prova
         @browser = @execution.playwright.public_send(config.browser).launch(**config.launch_options)
       end
     rescue StandardError => e
-      hint = setup_hint(e) unless endpoint
+      hint = endpoint ? version_hint(e) : setup_hint(e)
       raise hint ? Error.new(hint) : e
     end
 
@@ -438,6 +438,13 @@ module Prova
            "Run npm install --save-dev --save-exact playwright@#{expected}"
     rescue SystemCallError, JSON::ParserError
       # Starting the driver reports a missing file.
+    end
+
+    # Playwright answers with this status if the client has another version.
+    def version_hint(error)
+      return unless error.message.include?("Unexpected response code: 428")
+
+      "The browser server runs another version of Playwright. Start it again with playwright@#{Playwright::COMPATIBLE_PLAYWRIGHT_VERSION}"
     end
 
     def setup_hint(error)

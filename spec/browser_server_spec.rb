@@ -36,6 +36,13 @@ RSpec.describe Prova::BrowserServer do
     expect(server.endpoint).to be_nil
   end
 
+  it "does not use a browser from before an update" do
+    server.start
+    stub_const("Playwright::VERSION", "0.0.1")
+    expect(server.endpoint).to be_nil
+    expect { server.start }.to raise_error(Prova::Error, /stop.*another version/)
+  end
+
   it "ignores malformed metadata while the launcher holds the lock" do
     server.start
     path = File.join(config.artifacts_dir, "browser.json")

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "playwright/version"
 
 module Prova
   class BrowserServer
@@ -31,7 +32,7 @@ module Prova
       synchronize do
         File.open(@path, File::RDWR | File::CREAT | File::NOFOLLOW, 0o600) do |file|
           unless file.flock(File::LOCK_EX | File::LOCK_NB)
-            return endpoint || raise(Error, "Run prova browser stop before changing browser options")
+            return endpoint || raise(Error, "Run prova browser stop first. The running browser has other options or is from another version of Playwright")
           end
           file.truncate(0)
           @started_endpoint = launch(file)
@@ -54,7 +55,8 @@ module Prova
 
     private
 
-    def fingerprint = Digest::SHA256.hexdigest(JSON.generate(@config.launch_options))
+    # A browser that started before an update does not accept the new client.
+    def fingerprint = Digest::SHA256.hexdigest(JSON.generate([Playwright::VERSION, @config.launch_options]))
 
     def synchronize
       File.open("#{@path}.lock", File::RDWR | File::CREAT | File::NOFOLLOW, 0o600) do |lock|

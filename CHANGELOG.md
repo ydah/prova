@@ -8,6 +8,7 @@
 - `bin/prova watch` restarts if a Ruby file in `app/` is new or gone. A test for a new component failed with a `NameError`
 - `bin/prova watch` waits for a fix if the application does not start, such as after a mistake in `config/`. It quit before
 - `bin/prova watch` prints its messages at once if its output is not a terminal, such as with foreman
+- After an update, tests do not use a browser that `bin/prova browser start` started before. They failed with `Unexpected response code: 428`. A server at `PROVA_WS_ENDPOINT` with another version of Playwright is named in the error
 - `match_screenshot` waits for the end of an animation on a canvas, such as that of a chart. In Firefox, it could take the image just before
 
 ## v0.4.1 - 2026-12-30
