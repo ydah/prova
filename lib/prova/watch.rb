@@ -120,6 +120,7 @@ module Prova
     end
 
     def run_tests(files)
+      $stdout.sync = true
       files.group_by { |file| file.start_with?("spec/") }.flat_map do |rspec, paths|
         IO.pipe do |reader, writer|
           # Listen reads directories on another thread. If the fork copies one that is locked, closing it blocks forever.
@@ -129,7 +130,6 @@ module Prova
             @inherited = ObjectSpace.each_object(Dir).to_a
             GC.enable
             reader.close
-            $stdout.sync = true
             ARGV.clear
             failures = rspec ? run_rspec(paths) : run_minitest(paths)
             Prova.shutdown

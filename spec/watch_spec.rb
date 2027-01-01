@@ -297,6 +297,20 @@ RSpec.describe Prova::Watch do
     expect(output.scan(/1 example, 0 failures|No failures to rerun/)).to eq(["1 example, 0 failures", "No failures to rerun"])
   end
 
+  it "prints a message at once if the output is not a terminal" do
+    skip unless Process.respond_to?(:fork)
+    FileUtils.rm([mini, other])
+    File.write(counter, 'RSpec.describe("counter") { it("passes") { } }')
+    output = +""
+    Open3.popen2e(RbConfig.ruby, "-rprova", "-rprova/watch", "-e", "Prova::Watch.new.run") do |stdin, stdout, _thread|
+      stdin << "f"
+      stdin.flush
+      output << stdout.readpartial(1024) while !output.include?("No failures to rerun") && stdout.wait_readable(5)
+      stdin << "q"
+    end
+    expect(output).to include("No failures to rerun")
+  end
+
   it "says that it needs fork" do
     allow(Process).to receive(:respond_to?).and_call_original
     allow(Process).to receive(:respond_to?).with(:fork).and_return(false)
